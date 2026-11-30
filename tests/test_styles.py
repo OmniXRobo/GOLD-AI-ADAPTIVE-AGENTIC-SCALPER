@@ -27,7 +27,7 @@ GOLD = {"name": "XAUUSD.sd", "currency_base": "XAU", "currency_profit": "USD", "
 def test_scalp_strategy_version_unchanged_by_styles():
     # Versions recorded before trade styles existed must keep their id.
     d = asdict(StrategyParams())
-    d.pop("style"), d.pop("timeframes")
+    d.pop("style"), d.pop("timeframes"), d.pop("explore_when_mature"), d.pop("max_exploration_cost_r")
     old = "strat-" + hashlib.sha256(json.dumps(d, sort_keys=True).encode()).hexdigest()[:10]
     assert StrategyParams().version() == old
     swing = style_params("swing")

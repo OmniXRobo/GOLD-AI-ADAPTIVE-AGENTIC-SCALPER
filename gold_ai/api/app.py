@@ -541,6 +541,51 @@ def create_app(state: AppState, dashboard_dir: str | Path | None = None) -> Fast
             return handler
         app.get(path)(make())
 
+    # -- adaptive AI review (agents/adaptive_review.py) -----------------------------------
+    def _review():
+        r = s.extras.get("adaptive_review")
+        if r is None:
+            raise HTTPException(503, "adaptive review not running (live service only)")
+        return r
+
+    @app.get("/api/adaptive")
+    def adaptive_status(u: User = Depends(current_user)):
+        st = _review().status()
+        st["champions"] = s.store.kv_get("strategy_champion", {}) or {}
+        return json_safe_any(st)
+
+    @app.get("/api/adaptive/cycles/{cycle_id}")
+    def adaptive_cycle(cycle_id: str, u: User = Depends(current_user)):
+        for c in _review().history():
+            if c.get("id") == cycle_id:
+                return json_safe_any(c)
+        raise HTTPException(404, "no such review cycle")
+
+    @app.post("/api/adaptive/run")
+    def adaptive_run(u: User = Depends(need(Permission.ADMIN))):
+        c = _review().run(f"manual:{u.username}")
+        return json_safe_any({"id": c["id"], "summary": c["summary"]})
+
+    @app.post("/api/adaptive/pause")
+    def adaptive_pause(u: User = Depends(need(Permission.ADMIN))):
+        _review().set_paused(True, u.username)
+        return {"paused": True}
+
+    @app.post("/api/adaptive/resume")
+    def adaptive_resume(u: User = Depends(need(Permission.ADMIN))):
+        _review().set_paused(False, u.username)
+        return {"paused": False}
+
+    # -- storage manager (gold_ai/storage_manager.py) ---------------------------------
+    @app.get("/api/storage")
+    def storage_status(u: User = Depends(current_user)):
+        return json_safe_any(extra("storage_status"))
+
+    @app.post("/api/storage/cleanup")
+    def storage_cleanup(u: User = Depends(need(Permission.ADMIN))):
+        s.store.audit(u.username, "storage_cleanup_requested", {})
+        return json_safe_any(extra("storage_cleanup", f"manual by {u.username}"))
+
     @app.post("/api/signals/{signal_id}/action")
     def signal_action(signal_id: str, body: SignalAction, u: User = Depends(need(Permission.SIGNALS))):
         return extra("signal_action", signal_id, body.action, body.token, u)

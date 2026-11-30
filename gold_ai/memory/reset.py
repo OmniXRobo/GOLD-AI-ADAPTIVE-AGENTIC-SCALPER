@@ -29,13 +29,14 @@ ITEMS = {
     "A3": "decision/signal records (decisions)",
     "A4": "historical optimisation/self-healing trades and runs (mem_a_historical_trades, runs)",
     "A5": "obsolete strategy/model versions (model_registry)",
-    "A6": "learning state: virtual/research equity, models, params, self-healing and trade-learner history",
+    "A6": "learning state: virtual/research equity, models, params, self-healing, trade-learner and review history",
     "A7": "ticks of symbols no longer collected (archived to gzip first)",
     "A8": "ticks of a broker that is not configured (e.g. a one-hour Exness test)",
 }
 
 # kv keys removed by A6 (prefixes) and kept no matter what
-_A6_PREFIXES = ("virtual:", "research:", "self_healing", "trade_learner", "strategy_investigations")
+# strategy_investigations (owner safety-lock decisions) is kept: deleting it would re-open locks the owner closed.
+_A6_PREFIXES = ("virtual:", "research:", "self_healing", "trade_learner", "adaptive_review:history")
 _KV_KEEP_EXACT = {"users", "news_released_events", "incidents"}
 SUMMARY_KEY = "learning:prior_history_summary"
 
@@ -232,5 +233,6 @@ def execute(store, p: ResetPlan, archive_path: str | Path, *, approved_by: str, 
         from .tick_archive import archive_old_ticks
         report["deleted"]["ticks_archived"] = archive_old_ticks(store, tick_archive, now + timedelta(days=1),
                                                                 pairs=pairs)
+    store.kv_set("adaptive_review:since", now.isoformat())     # new results are counted from the reset
     store.audit("owner", "virtual_reset", {"approved_by": approved_by, **report})
     return report

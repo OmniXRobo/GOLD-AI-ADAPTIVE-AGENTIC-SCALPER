@@ -1,5 +1,17 @@
 # Completed tasks
 
+## Session 8 — 2026-11-30 (master audit / repair spec)
+- T-MASTER-AUDIT-1130: verified loss figures on all 1,586 virtual trades; docs/audit/ROOT_CAUSE_2026-11-30.md.
+- Fixed: trade-context news agent (`NewsAgent.events` is a property; every call raised TypeError since 7 Nov);
+  `audit-trades` float overflow on 1,500+ trades.
+- T-STORAGE-AUDIT-1130: docs/audit/STORAGE_AUDIT_2026-11-30.md (inventory, nothing deleted).
+- T-RESET-VIRTUAL: `reset-virtual` CLI (gold_ai/memory/reset.py), `archive_old_ticks(pairs=...)`.
+- T-STORAGE-MANAGER: gold_ai/storage_manager.py, `/api/storage`, `/api/storage/cleanup`, docs/STORAGE.md.
+- T-EXPLORATION-GUARD: StrategyParams `explore_when_mature=False`, `max_exploration_cost_r=0.15`.
+- T-ADAPTIVE-REVIEW-48H: gold_ai/agents/adaptive_review.py, `/api/adaptive*`, dashboard page Adaptive AI,
+  docs/ADAPTIVE_REVIEW.md.
+- T-CROSS-ENGINE-COOLDOWN: `risk.engine.SymbolGuard` shared by scalp and swing engines per symbol.
+
 ## Session 6 — 2026-11-05 (MT5 reconnect)
 - `MT5ReadOnlyConnector`: reconnects after MetaTrader5 IPC errors (-10001..-10005), shared by all workers, with
   backoff; `link_status()`. `TickCollector`: throttled error logging, `status()`. `GET /api/feed/status`.

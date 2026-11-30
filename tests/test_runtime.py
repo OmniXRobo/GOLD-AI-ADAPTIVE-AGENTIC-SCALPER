@@ -63,7 +63,7 @@ def test_virtual_engine_warms_up_from_stored_ticks(settings, store):
     assert set(supervisor.status()) == {"collector", "live_virtual", "live_virtual:swing", "news_sync",
                                         "self_healing", "db_maintenance", "research_lane:failed_breakout", "research_lane:failed_breakout:rr2", "research_lane:news_reaction",
                                         "research_lane:trend_pullback", "research_lane:breakout",
-                                        "trade_learner", "intermarket"}
+                                        "trade_learner", "intermarket", "storage_manager", "adaptive_review"}
     supervisor.start()                                 # warm-up runs in the live_virtual worker
     try:
         for _ in range(1000):

@@ -1,5 +1,11 @@
 # Next actions
 
+AC. (Owner) Approve the 2026-11-30 deletion inventory by item number. Then (VPS thread) in one window: stop GoldAI-Equiti,
+    `git pull`, `reset-virtual --items <approved> --approved-by "..."`, approved C/D file cleanup, `VACUUM`,
+    `cd dashboard && npm ci && npm run build`, start the service, set `storage_auto_cleanup: true` if the retention
+    policy was approved, report disk before/after and confirm the first adaptive review ran.
+AD. (Owner) Ask Equiti to enable AutoTrading on demo 417770 (retcode 10026 on every order).
+
 AB. (VPS thread) After the write-contention PR is merged: `git pull`, stop GoldAI-Equiti and leftover python, start it,
     confirm every symbol's newest tick advances within ~15 minutes, and that the -wal file shrinks within the hour.
 

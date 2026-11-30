@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-06",
+  "updated": "2026-11-30",
   "real_money_execution": "DISABLED",
   "tasks": [
     {
@@ -505,7 +505,7 @@
       "title": "Regime agent with uncertainty (HMM / change-point benchmarked OOS), WAIT when uncertain",
       "status": "in_progress",
       "priority": 1,
-      "notes": "2026-11-05: agents/regime.py (Gaussian HMM + Bayesian online change-point, uncertain flag, NO TRADE reason) and research/regime_eval.py + `regime-eval` CLI (rule vs HMM vs random, OOS future-vol R\u00b2, trend hit rate, certain vs uncertain). Tested on synthetic data only. Next: run on real XAUUSD.sd ticks on the VPS; wire a WAIT gate into the planner only if the HMM beats the rule labels and the uncertainty flag helps."
+      "notes": "2026-11-05: agents/regime.py (Gaussian HMM + Bayesian online change-point, uncertain flag, NO TRADE reason) and research/regime_eval.py + `regime-eval` CLI (rule vs HMM vs random, OOS future-vol R², trend hit rate, certain vs uncertain). Tested on synthetic data only. Next: run on real XAUUSD.sd ticks on the VPS; wire a WAIT gate into the planner only if the HMM beats the rule labels and the uncertainty flag helps."
     },
     {
       "id": "T-ENSEMBLE-META",
@@ -603,6 +603,110 @@
       "status": "done",
       "priority": 1,
       "notes": "2026-11-06: after a 14 h gap each collector copied and inserted hours of ticks through the ORM in one transaction; with the service CPU-bound, the write lock was held for minutes and other writers timed out. WAL 3.4 GB never shrank. Needs deploy."
+    },
+    {
+      "id": "T-MASTER-AUDIT-1130",
+      "phase": 7,
+      "title": "Master spec audit: verify loss claim on all 1,586 virtual trades, root-cause report (docs/audit/ROOT_CAUSE_2026-11-30.md)",
+      "status": "done",
+      "priority": 1,
+      "notes": "61.5% lost (not 70-80% overall; 80.7% where costs >= 0.3R). Causes: 98.9% exploration, costs 0.26R, no proven setup, exits -1.21R, news context TypeError (fixed)."
+    },
+    {
+      "id": "T-STORAGE-AUDIT-1130",
+      "phase": 7,
+      "title": "VPS storage audit and deletion inventory (docs/audit/STORAGE_AUDIT_2026-11-30.md)",
+      "status": "done",
+      "priority": 1,
+      "notes": "Posted to owner 2026-11-30. Nothing deleted."
+    },
+    {
+      "id": "T-RESET-VIRTUAL",
+      "phase": 7,
+      "title": "reset-virtual CLI: archive -> verify -> delete owner-approved items A1..A8; digest kept in kv learning:prior_history_summary",
+      "status": "done",
+      "priority": 1,
+      "notes": "Dry run on VPS matches inventory. Run only after owner approval, with the service stopped."
+    },
+    {
+      "id": "T-RUN-APPROVED-CLEANUP",
+      "phase": 7,
+      "title": "Run the approved cleanup: stop service, reset-virtual with approved items, C/D file cleanup, VACUUM, restart, confirm fresh virtual cycle",
+      "status": "blocked",
+      "priority": 1,
+      "notes": "Waiting for owner approval by item number (thread 2026-11-30). Report before/after disk figures."
+    },
+    {
+      "id": "T-STORAGE-MANAGER",
+      "phase": 7,
+      "title": "Storage manager: 70/80/90/95% levels, log/temp retention, decision archive (14 d), /api/storage, dashboard card",
+      "status": "done",
+      "priority": 1,
+      "notes": "storage_auto_cleanup is False until the owner approves the retention policy; then set true in config.local.json."
+    },
+    {
+      "id": "T-EXPLORATION-GUARD",
+      "phase": 7,
+      "title": "Exploration only while a direction's model is immature and costs <= 0.15R (StrategyParams.explore_when_mature, max_exploration_cost_r)",
+      "status": "done",
+      "priority": 1,
+      "notes": "Strategy version ids unchanged at defaults."
+    },
+    {
+      "id": "T-ADAPTIVE-REVIEW-48H",
+      "phase": 7,
+      "title": "48 h adaptive review: verdicts per strategy (insufficient/healthy/underperforming/critical), auto-lock on critical, self-healing request, failure patterns, challenger scoreboard; /api/adaptive + Adaptive AI page",
+      "status": "done",
+      "priority": 1,
+      "notes": "Needs deploy (git pull, dashboard build, restart). Counts from adaptive_review:since (set by the reset)."
+    },
+    {
+      "id": "T-CROSS-ENGINE-COOLDOWN",
+      "phase": 7,
+      "title": "Symbol-level cooldown/spacing across scalp, swing and research engines (137 re-entries within 60 s found)",
+      "status": "done",
+      "priority": 2,
+      "notes": "risk.engine.SymbolGuard shared by the scalp and swing engines of a symbol (research lanes excluded so their measurements stay unbiased). Needs deploy."
+    },
+    {
+      "id": "T-EXIT-REVIEW",
+      "phase": 7,
+      "title": "Exit study: stop-outs average -1.21R and trailing gives back ~0.5R; walk-forward test of trailing distance / break-even per instrument",
+      "status": "todo",
+      "priority": 2,
+      "notes": ""
+    },
+    {
+      "id": "T-AGENT-WEIGHTS",
+      "phase": 7,
+      "title": "Agent weighting with measured contribution (technical/regime/news/intermarket context) once the fresh cycle has enough trades; detect redundant agents",
+      "status": "todo",
+      "priority": 3,
+      "notes": ""
+    },
+    {
+      "id": "T-AGENT-DASHBOARD-STATUS",
+      "phase": 7,
+      "title": "Per-agent status page from real heartbeats: last run, error rate, response time, data source status",
+      "status": "todo",
+      "priority": 3,
+      "notes": ""
+    },
+    {
+      "id": "T-STOCKS",
+      "phase": 7,
+      "title": "Stock market support: watchlist (AAPL, MSFT, NVDA, TSLA, AMZN, GOOGL, META, AMD), exchange hours/holidays, separate rules, virtual only",
+      "status": "todo",
+      "priority": 4,
+      "notes": "Depends on a broker/data feed that offers these symbols (Equiti MT5 CFDs may; check symbol list on VPS)."
+    },
+    {
+      "id": "T-DEMO-AUTOTRADING",
+      "phase": 7,
+      "title": "Equiti demo 417770 rejects every order: retcode 10026 AutoTrading disabled by server",
+      "status": "blocked",
+      "priority": 2,
+      "notes": "Owner/broker setting. No demo fill has ever happened."
     }
   ]
 }

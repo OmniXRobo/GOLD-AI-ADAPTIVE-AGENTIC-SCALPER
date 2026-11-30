@@ -1,4 +1,25 @@
-# Project status — 2026-10-26 (session 4, root-cause audit)
+# Project status — 2026-11-30 (session 8, master audit / repair spec)
+
+## Session 8 (master audit and repair spec, 2026-11-30, branch claude/project-thread-yiqmx6)
+- Owner sent a large audit/repair/upgrade spec and reported "70–80 % of virtual trades lose".
+- Verified on the VPS database: 1,586 closed virtual trades, **61.5 % lost**, net −5,606.74 (virtual), −0.31 R per
+  trade (90 % CI −0.36..−0.26). 80.7 % lost where costs were ≥ 0.3 R. Report: docs/audit/ROOT_CAUSE_2026-11-30.md
+  and audit-virtual-all-20261130T020816Z.md. Causes: 98.9 % exploration trades of model-rejected candidates (57 %
+  negative EV at entry); costs 0.26 R/trade; no setup with a proven edge; stop-outs −1.21 R; trade-context news
+  agent raised TypeError on every call since 7 Nov (fixed); 9 stale virtual positions on old `.pr` symbols;
+  Equiti demo rejects all orders (retcode 10026, AutoTrading disabled by server).
+- Storage: C: 94 % (4.8 GB free); gold_ai.db 19.5 GB of which 13 GB are free pages. Deletion inventory
+  docs/audit/STORAGE_AUDIT_2026-11-30.md posted; **nothing deleted, waiting for owner approval by item**.
+- Built (tested, not yet deployed): `reset-virtual` CLI (archive → verify → delete approved items, digest kept);
+  storage manager (70/80/90/95 % levels, retention, `/api/storage`; auto-delete off until approved); exploration
+  guard (no exploration once a direction's model is mature, none above 0.15 R costs); 48 h adaptive review with
+  verdicts, auto-lock on critical breach, self-healing requests, failure patterns, challenger scoreboard
+  (`/api/adaptive*`, dashboard page "Adaptive AI"); audit tool overflow fix; symbol-level entry spacing and loss pause shared by the scalp and swing engines.
+- Not done yet (queued in TASK_QUEUE.json): exit study, agent weighting, per-agent status
+  page, stocks, demo AutoTrading (owner/broker). Real-money execution stays disabled.
+- Deploy needs: `git pull`, `cd dashboard && npm ci && npm run build`, restart GoldAI-Equiti. Not yet done because
+  the cleanup (service stop + VACUUM) should happen in the same maintenance window.
+
 
 ## Session 7 (service moved to Equiti demo 417770 on MT5_1, 2026-11-24)
 - Owner reported the app "not working". Cause: the service (task GoldAI-Equiti, MT5_2) had read no market data

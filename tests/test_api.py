@@ -201,3 +201,27 @@ def test_keep_me_signed_in_lasts_30_days_and_renews(client):
     assert c.post("/api/auth/refresh", headers={"Authorization": "Bearer nope"}).status_code == 401
     dev = c.post("/api/auth/device-token", json={"device": "phone"}, headers={"Authorization": f"Bearer {r['token']}"}).json()
     assert c.post("/api/auth/refresh", headers={"Authorization": f"Bearer {dev['token']}"}).status_code == 401
+
+
+def test_adaptive_review_and_storage_endpoints(client, tmp_path):
+    from gold_ai.agents.adaptive_review import AdaptiveReview
+    from gold_ai.storage_manager import StorageManager
+    c, st = client
+    h = login(c, "owner", "owner-pass-123")
+    v = login(c, "viewer", "viewer-pass-12")
+    assert c.get("/api/adaptive", headers=h).status_code == 503          # not wired outside the live service
+    st.extras["adaptive_review"] = AdaptiveReview(st.store)
+    mgr = StorageManager(st.store, st.settings.database_url, tmp_path, tmp_path / "logs", auto_cleanup=False)
+    st.extras["storage_status"], st.extras["storage_cleanup"] = mgr.status, mgr.cleanup
+    assert c.post("/api/adaptive/run", headers=v).status_code == 403    # viewers cannot run or pause it
+    r = c.post("/api/adaptive/run", headers=h).json()
+    assert "insufficient" in r["summary"]["headline"] or "no closed" in r["summary"]["headline"]
+    s = c.get("/api/adaptive", headers=h).json()
+    assert s["cycles_completed"] == 1 and s["paused"] is False
+    assert c.get(f"/api/adaptive/cycles/{r['id']}", headers=h).json()["id"] == r["id"]
+    assert c.post("/api/adaptive/pause", headers=h).json() == {"paused": True}
+    assert c.get("/api/adaptive", headers=v).json()["paused"] is True
+    assert c.post("/api/adaptive/resume", headers=h).json() == {"paused": False}
+    assert "used_pct" in c.get("/api/storage", headers=v).json()
+    assert c.post("/api/storage/cleanup", headers=v).status_code == 403
+    assert c.post("/api/storage/cleanup", headers=h).json()["reason"].startswith("manual")

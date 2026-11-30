@@ -111,6 +111,19 @@ class Settings(BaseModel):
     # transparently by research/backtests. None keeps every tick in the database.
     tick_retention_days: int | None = None
     tick_archive_dir: str | None = None
+    # Storage manager (gold_ai/storage_manager.py, docs/STORAGE.md): checks disk usage every 10 minutes;
+    # alerts at 70 %, safe cleanup at 80 %, critical alert at 90 %, pauses non-essential research at 95 %.
+    storage_manager_enabled: bool = True
+    # Automatic deletion (cleanup at >= 80 % and the daily retention run). Off until the owner approves the
+    # retention policy; with it off the manager still measures, alerts and pauses research at 95 %.
+    storage_auto_cleanup: bool = False
+    log_retention_days: int = Field(default=7, ge=1)
+    temp_retention_hours: int = Field(default=24, ge=1)
+    # Decision/analysis records older than this are written to <data_dir>/archive/decisions (gzip) and removed
+    # from the database. 0 keeps them all in the database.
+    analysis_retention_days: int = Field(default=14, ge=0)
+    # Owner-listed extra log folders cleaned with the same retention (e.g. an MT5 terminal's logs folder).
+    storage_extra_log_dirs: list[str] = Field(default_factory=list)
 
     def archive_dir(self) -> str:
         return self.tick_archive_dir or str(Path(self.data_dir) / "tick_archive")

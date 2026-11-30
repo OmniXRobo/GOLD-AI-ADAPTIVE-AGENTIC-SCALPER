@@ -684,6 +684,83 @@ export interface Investigation {
   [k: string]: unknown;
 }
 
+export interface AdaptiveStats {
+  trades: number;
+  expectancy_r: number;
+  ci90: [number, number] | null;
+  profit_factor: number | null;
+  win_rate: number | null;
+  max_drawdown_r: number;
+  net_pnl: number;
+  costs: number;
+  avg_win: number | null;
+  avg_loss: number | null;
+  max_consecutive_losses: number;
+  current_losing_streak: number;
+}
+
+export interface AdaptiveStrategy extends AdaptiveStats {
+  verdict: string;
+  reasons: string[];
+  symbols: string[];
+  styles: string[];
+}
+
+export interface AdaptiveSummary {
+  headline: string;
+  trades: number;
+  window_trades: number;
+  net_pnl: number;
+  expectancy_r: number;
+  actions: number;
+}
+
+export interface AdaptiveCycle {
+  id: string;
+  time: string;
+  actor: string;
+  counting_since: string | null;
+  summary: AdaptiveSummary;
+  overall: AdaptiveStats;
+  window_48h: AdaptiveStats;
+  by_strategy: Record<string, AdaptiveStrategy>;
+  by_symbol: Record<string, AdaptiveStats>;
+  by_style: Record<string, AdaptiveStats>;
+  by_session: Record<string, AdaptiveStats>;
+  by_regime: Record<string, AdaptiveStats>;
+  by_exit: Record<string, AdaptiveStats>;
+  failure_patterns: { dimension: string; value: string; trades: number; expectancy_r: number; win_rate: number | null }[];
+  challengers: Record<string, unknown>[];
+  actions: Record<string, unknown>[];
+}
+
+export interface AdaptiveStatus {
+  paused: boolean;
+  interval_hours: number;
+  last_cycle: string | null;
+  next_cycle: string;
+  cycles_completed: number;
+  counting_since: string | null;
+  latest: AdaptiveCycle | null;
+  history: { id: string; time: string; actor: string; summary: AdaptiveSummary }[];
+  champions: Record<string, unknown>;
+}
+
+export interface StorageStatus {
+  used_pct: number;
+  level: string;
+  disk_total: number;
+  disk_used: number;
+  disk_free: number;
+  database: { main?: number; wal?: number; shm?: number; free_pages_bytes?: number };
+  archive_bytes: number;
+  last_cleanup: string | null;
+  last_recovered_bytes: number | null;
+  suspended_nonessential: boolean;
+  auto_cleanup: boolean;
+  alerts: { time: string; level: string; used_pct: number }[];
+}
+
 export const api = {
   login: (username: string, password: string, remember = false) => post<LoginResponse>("/api/auth/login", { username, password, remember }),
   refreshSession: () => post<LoginResponse>("/api/auth/refresh"),
@@ -727,6 +804,13 @@ export const api = {
   backups: () => get<Backup[]>("/api/backups"),
   createBackup: () => post<Backup>("/api/backups"),
   settings: () => get<Settings>("/api/settings"),
+  adaptive: () => get<AdaptiveStatus>("/api/adaptive"),
+  adaptiveCycle: (id: string) => get<AdaptiveCycle>(`/api/adaptive/cycles/${enc(id)}`),
+  adaptiveRun: () => post<{ id: string; summary: AdaptiveSummary }>("/api/adaptive/run"),
+  adaptivePause: () => post<{ paused: boolean }>("/api/adaptive/pause"),
+  adaptiveResume: () => post<{ paused: boolean }>("/api/adaptive/resume"),
+  storage: () => get<StorageStatus>("/api/storage"),
+  storageCleanup: () => post<{ reason: string; file_bytes_removed: number; recovered_bytes: number }>("/api/storage/cleanup"),
 };
 
 /** Opens /ws/live; reconnects with backoff until the returned closer is called. */

@@ -72,6 +72,23 @@ class RiskState:
     reconciled: bool = True                               # false after a disconnect/restart until reconciled
 
 
+class SymbolGuard:
+    """Shared between the engines that trade one account's symbols (e.g. scalp and swing on XAUUSD), so the entry
+    spacing and the re-entry pause after a loss hold per symbol, not only per engine. The 2026-11-30 audit found
+    137 entries within 60 s of an exit on the same symbol because each engine only knew its own trades."""
+
+    def __init__(self):
+        self.last_entry: dict[tuple[str, str], tuple[datetime, str]] = {}
+        self.last_loss: dict[tuple[str, str], tuple[datetime, str]] = {}
+
+    def opened(self, broker: str, symbol: str, now: datetime, who: str) -> None:
+        self.last_entry[(broker, symbol)] = (now, who)
+
+    def closed(self, broker: str, symbol: str, net_pnl: float, now: datetime | None, who: str) -> None:
+        if net_pnl < 0 and now is not None:
+            self.last_loss[(broker, symbol)] = (now, who)
+
+
 @dataclass
 class RiskEngine:
     cfg: RiskConfig
@@ -80,6 +97,8 @@ class RiskEngine:
     news: list[NewsEvent] = field(default_factory=list)
     mode: str = "virtual"                 # virtual | demo | real; the observation window gates demo/real only
     started_at: datetime | None = None    # set by start(); None = no observation window tracked
+    shared: SymbolGuard | None = None     # symbol-level spacing across engines (set by the runtime)
+    owner_tag: str = ""                   # which engine this is, for the shared guard's reasons
 
     @classmethod
     def create(cls, cfg: RiskConfig, spec: SymbolSpec, equity: float) -> "RiskEngine":
@@ -116,6 +135,8 @@ class RiskEngine:
         s = self.state
         s.trades_today += 1
         s.last_entry_time = now
+        if self.shared is not None:
+            self.shared.opened(self.spec.broker, self.spec.symbol, now, self.owner_tag)
         if proposal is not None:
             s.recent_keys = {k: t for k, t in s.recent_keys.items()
                              if (now - t).total_seconds() <= self.cfg.duplicate_window_seconds}
@@ -124,6 +145,8 @@ class RiskEngine:
     def on_trade_closed(self, net_pnl: float, now: datetime | None = None) -> None:
         s = self.state
         s.realized_today += net_pnl
+        if self.shared is not None:
+            self.shared.closed(self.spec.broker, self.spec.symbol, net_pnl, now, self.owner_tag)
         if net_pnl < 0:
             s.consecutive_losses += 1
             s.last_loss_time = now
@@ -252,6 +275,15 @@ class RiskEngine:
         if (s.last_entry_time is not None and
                 now < s.last_entry_time + timedelta(minutes=cfg.min_minutes_between_entries)):
             r.append(f"entries less than {cfg.min_minutes_between_entries:g} min apart")
+        if self.shared is not None:
+            sym = (self.spec.broker, self.spec.symbol)
+            le, ll = self.shared.last_entry.get(sym), self.shared.last_loss.get(sym)
+            if le and le[1] != self.owner_tag and now < le[0] + timedelta(minutes=cfg.min_minutes_between_entries):
+                r.append(f"{self.spec.symbol} entered by {le[1] or 'another engine'} less than "
+                         f"{cfg.min_minutes_between_entries:g} min ago")
+            if ll and ll[1] != self.owner_tag and now < ll[0] + timedelta(minutes=cfg.reentry_after_loss_minutes):
+                r.append(f"{self.spec.symbol} lost on {ll[1] or 'another engine'} less than "
+                         f"{cfg.reentry_after_loss_minutes:g} min ago")
         seen = s.recent_keys.get(self._key(p))
         if seen is not None and (now - seen).total_seconds() <= cfg.duplicate_window_seconds:
             r.append("duplicate proposal")

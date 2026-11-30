@@ -47,6 +47,7 @@ const PracticePage = page(() => import("./pages/Practice"), "default");
 const ResultsPage = page(() => import("./pages/Results"), "default");
 const LearnPage = page(() => import("./pages/Learn"), "default");
 const AgentsPage = page(() => import("./pages/Agents"), "default");
+const AdaptivePage = page(() => import("./pages/Adaptive"), "default");
 const BrokersPage = page(monitor, "BrokersPage");
 const MarketPage = page(monitor, "MarketPage");
 const AgentPage = page(monitor, "AgentPage");
@@ -96,6 +97,7 @@ export default function App() {
           <Route path="results" element={<ResultsPage />} />
           <Route path="learn" element={<LearnPage />} />
           <Route path="agents" element={<AgentsPage />} />
+          <Route path="adaptive" element={<AdaptivePage />} />
           <Route path="overview" element={<OverviewPage />} />
           <Route path="brokers" element={<BrokersPage />} />
           <Route path="market" element={<MarketPage />} />

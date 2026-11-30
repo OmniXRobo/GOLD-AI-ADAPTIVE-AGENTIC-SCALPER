@@ -11,6 +11,7 @@ export const MAIN_NAV: NavItem[] = [
   { path: "/analysis", label: "Analysis", icon: "performance" },
   { path: "/results", label: "Results", icon: "backtesting" },
   { path: "/agents", label: "AI Agents", icon: "agent" },
+  { path: "/adaptive", label: "Adaptive AI", icon: "maturity" },
   { path: "/practice", label: "Practice", icon: "practice" },
   { path: "/signals", label: "Signals", icon: "signals" },
   { path: "/learn", label: "Learn", icon: "news" },

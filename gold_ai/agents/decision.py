@@ -45,6 +45,11 @@ class StrategyParams:
     # M1/M5/M15; swing reads M15/H1/H4, so its ATR, SL/TP and support/resistance are hourly-scale.
     style: str = "scalp"
     timeframes: tuple[str, str, str] = ("M1", "M5", "M15")
+    # Exploration guard (root-cause audit 2026-11-30: 98.9 % of virtual trades were exploration of candidates the
+    # model had rejected, 57 % with negative EV). Exploration may only sample while the model for that direction
+    # is still immature (it cannot judge yet) and never when costs exceed this share of the risk.
+    explore_when_mature: bool = False
+    max_exploration_cost_r: float = 0.15
 
     def __post_init__(self) -> None:
         self.timeframes = tuple(self.timeframes)   # JSON/API params arrive as lists
@@ -55,7 +60,7 @@ class StrategyParams:
         d = asdict(self)
         # Fields added after the first versions are left out at their defaults, so scalping strategy
         # versions recorded before trade styles existed keep the same id.
-        for k in ("style", "timeframes"):
+        for k in ("style", "timeframes", "explore_when_mature", "max_exploration_cost_r"):
             if d[k] == _DEFAULTS[k]:
                 d.pop(k)
         blob = json.dumps(d, sort_keys=True).encode()
@@ -64,7 +69,8 @@ class StrategyParams:
 
 STYLES = ("scalp", "swing")
 STYLE_LABELS = {"scalp": "Scalping", "swing": "Swing"}
-_DEFAULTS = {"style": "scalp", "timeframes": ("M1", "M5", "M15")}
+_DEFAULTS = {"style": "scalp", "timeframes": ("M1", "M5", "M15"), "explore_when_mature": False,
+             "max_exploration_cost_r": 0.15}
 
 
 def style_params(style: str, **overrides) -> StrategyParams:
@@ -290,7 +296,9 @@ class TradingDecisionAgent:
         ev_r, side, why, conf, mature, entry, sl, lots, cost, cost_r = best
         exploring = False
         if not mature or conf < p.min_confidence or ev_r <= 0:
-            if simulation and self.rng.random() < p.exploration_rate:
+            may_explore = (simulation and (not mature or p.explore_when_mature)
+                           and cost_r <= p.max_exploration_cost_r)
+            if may_explore and self.rng.random() < p.exploration_rate:
                 exploring = True
             else:
                 reason = ("model immature" if not mature else

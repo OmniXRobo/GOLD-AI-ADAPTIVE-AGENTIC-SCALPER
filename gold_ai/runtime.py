@@ -318,6 +318,8 @@ def build_runtime(settings: Settings, store: MemoryStore, *, use_mt5: bool = Fal
     heartbeats = HeartbeatRegistry()
     supervisor = Supervisor(store, heartbeats=heartbeats)
     engines: list = []
+    from .risk.engine import SymbolGuard
+    symbol_guard = SymbolGuard()   # entry spacing and loss pause per symbol across the scalp and swing engines
     lanes: list = []
     collectors: dict[str, object] = {}
     if use_mt5:
@@ -363,6 +365,7 @@ def build_runtime(settings: Settings, store: MemoryStore, *, use_mt5: bool = Fal
                                            account=f"virtual-{acct.login}")
                 sfx = "" if style == "scalp" else f":{style}"
                 state.virtual_engines[f"{spec.broker}:{spec.symbol}{sfx}"] = engine
+                engine.loop.risk.shared, engine.loop.risk.owner_tag = symbol_guard, f"{style} engine"
                 engines.append(engine)
                 name = f"live_virtual{sfx}{tag}"
                 supervisor.register(name, _engine_worker(engine, heartbeats, name))
@@ -462,7 +465,11 @@ def build_runtime(settings: Settings, store: MemoryStore, *, use_mt5: bool = Fal
         def self_healing(stop: threading.Event) -> None:
             # First check an hour after start (feed settled), then every 10 min whether the 24 h interval is due.
             delay = 3600
+            from .storage_manager import nonessential_suspended
             while not stop.wait(delay):
+                if nonessential_suspended(store):           # disk >= 95 %: backtests wait
+                    delay = 600
+                    continue
                 for e in engines:
                     try:
                         scheduled_self_healing(e, healers[e.key], store,
@@ -472,10 +479,47 @@ def build_runtime(settings: Settings, store: MemoryStore, *, use_mt5: bool = Fal
                 delay = 600
         supervisor.register("self_healing", self_healing)
 
+        from .agents import strategy_selector as _selector
+        from .agents.adaptive_review import AdaptiveReview
+
+        def _heal_version(version: str) -> dict:
+            done = []
+            for e in engines:
+                if e.agent.params.version() == version:
+                    r = scheduled_self_healing(e, healers[e.key], store, interval=timedelta(0),
+                                               error_counters={"collector": collectors[e.spec.symbol].errors})
+                    done.append({"engine": e.key, "cycle": (r or {}).get("id") if isinstance(r, dict) else None})
+            return {"engines": done} if done else {"note": "no running engine uses this version"}
+
+        review = AdaptiveReview(
+            store, request_healing=_heal_version,
+            scoreboard=lambda: _selector.scoreboard(store, state.research_lanes.values(),
+                                                    _selector.PromotionCriteria(**settings.promotion_criteria)))
+        state.extras["adaptive_review"] = review
+
+        def adaptive_review_worker(stop: threading.Event) -> None:
+            # Checks every 10 min (first after 30 min) whether the 48 h review is due; skips while paused or
+            # while disk usage has paused non-essential work.
+            from .storage_manager import nonessential_suspended
+            delay = 1800
+            while not stop.wait(delay):
+                delay = 600
+                try:
+                    if review.due() and not nonessential_suspended(store):
+                        c = review.run("scheduler")
+                        log.info("adaptive review %s: %s", c["id"], c["summary"]["headline"])
+                except Exception:
+                    log.exception("adaptive review failed")
+        supervisor.register("adaptive_review", adaptive_review_worker)
+
         def trade_learning(stop: threading.Event) -> None:
             # Re-reads every engine's closed virtual trades once a day (first check 2 h after start).
+            from .storage_manager import nonessential_suspended
             learner, delay = TradeHistoryLearner(store), 7200
             while not stop.wait(delay):
+                if nonessential_suspended(store):
+                    delay = 600
+                    continue
                 for e in engines:
                     try:
                         scheduled_trade_learning(e, learner, store)
@@ -497,6 +541,31 @@ def build_runtime(settings: Settings, store: MemoryStore, *, use_mt5: bool = Fal
                 except Exception:
                     log.exception("database checkpoint failed")
         supervisor.register("db_maintenance", db_maintenance)
+
+        if settings.storage_manager_enabled:
+            from .storage_manager import StorageManager, StoragePolicy
+            storage = StorageManager(store, settings.database_url, settings.data_dir, "logs", StoragePolicy(
+                log_retention_days=settings.log_retention_days, temp_retention_hours=settings.temp_retention_hours,
+                analysis_retention_days=settings.analysis_retention_days,
+                extra_log_dirs=list(settings.storage_extra_log_dirs)), auto_cleanup=settings.storage_auto_cleanup)
+            state.extras["storage_status"] = storage.status
+            state.extras["storage_cleanup"] = storage.cleanup
+
+            def storage_watch(stop: threading.Event) -> None:
+                # Disk check every 10 minutes (first after 2 min); a daily safe cleanup regardless of the level.
+                delay, last_daily = 120, None
+                while not stop.wait(delay):
+                    try:
+                        storage.check()
+                        today = datetime.now(timezone.utc).date()
+                        if last_daily != today:
+                            if last_daily is not None and settings.storage_auto_cleanup:
+                                storage.cleanup("daily retention")
+                            last_daily = today
+                    except Exception:
+                        log.exception("storage check failed")
+                    delay = 600
+            supervisor.register("storage_manager", storage_watch)
 
         if settings.tick_retention_days and store.tick_archive is not None:
             from .memory.tick_archive import archive_old_ticks
