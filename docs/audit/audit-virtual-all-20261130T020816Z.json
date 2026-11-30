@@ -1,0 +1,1016 @@
+{
+  "domain": "virtual",
+  "filters": {},
+  "closed_trades": 1586,
+  "period": {
+    "first_entry": "2026-10-22T14:40:08.488000+00:00",
+    "last_exit": "2026-11-30T02:07:35.141000+00:00"
+  },
+  "headline": {
+    "trades": 1586,
+    "wins": 611,
+    "losses": 975,
+    "win_rate": 0.38524590163934425,
+    "pips_won": 46014.08730576395,
+    "pips_lost": 61331.470000000794,
+    "net_pips": -15317.382694236847,
+    "profit_factor_pips": 0.7502524773295561,
+    "avg_win_pips": 75.30881719437635,
+    "avg_loss_pips": 62.90366153846235,
+    "net_money": -5606.744844675187,
+    "gross_profit_money": 11427.202746753232,
+    "gross_loss_money": 17033.94759142842,
+    "profit_factor_money": 0.67084876746383,
+    "pip_money_sign_mismatches": 1
+  },
+  "r": {
+    "trades_with_risk": 1586,
+    "expectancy_r": -0.313212045732679,
+    "ci90": [
+      -0.3649008475482339,
+      -0.26356966713152186
+    ],
+    "avg_win_r": 0.8685285498419033,
+    "avg_loss_r": -1.053769485626084,
+    "breakeven_win_rate": 0.5481821581165699,
+    "observed_win_rate": 0.38524590163934425,
+    "p_value_win_rate_at_or_below": 6.758943070976934e-39
+  },
+  "by_symbol": {
+    "BTCUSD.lv": {
+      "trades": 289,
+      "wins": 127,
+      "losses": 162,
+      "win_rate": 0.43944636678200694,
+      "net_pips": -5844.3670864663945,
+      "net_money": -696.5298663180666,
+      "avg_r": -0.17159075447667485,
+      "profit_factor": 0.7924928449775921
+    },
+    "XAUUSD.sd": {
+      "trades": 285,
+      "wins": 125,
+      "losses": 160,
+      "win_rate": 0.43859649122807015,
+      "net_pips": -4111.149755639881,
+      "net_money": -1441.5016156395627,
+      "avg_r": -0.10599457684149662,
+      "profit_factor": 0.7817127963182436
+    },
+    "USDJPY.sd": {
+      "trades": 133,
+      "wins": 54,
+      "losses": 79,
+      "win_rate": 0.40601503759398494,
+      "net_pips": -317.95535714303753,
+      "net_money": -211.75314022184958,
+      "avg_r": -0.3278155451722766,
+      "profit_factor": 0.6541818834290697
+    },
+    "AUDUSD.sd": {
+      "trades": 128,
+      "wins": 44,
+      "losses": 84,
+      "win_rate": 0.34375,
+      "net_pips": -577.297994987499,
+      "net_money": -584.424294987499,
+      "avg_r": -0.45157053561002447,
+      "profit_factor": 0.3202069223328239
+    },
+    "NZDUSD.sd": {
+      "trades": 105,
+      "wins": 35,
+      "losses": 70,
+      "win_rate": 0.3333333333333333,
+      "net_pips": -181.25000000004277,
+      "net_money": -185.19650000004276,
+      "avg_r": -0.3942732405722061,
+      "profit_factor": 0.5166229261308396
+    },
+    "USDCHF.sd": {
+      "trades": 99,
+      "wins": 40,
+      "losses": 59,
+      "win_rate": 0.40404040404040403,
+      "net_pips": -145.25714285717584,
+      "net_money": -175.38514546652843,
+      "avg_r": -0.2185862421014812,
+      "profit_factor": 0.6974105534678439
+    },
+    "GBPUSD.sd": {
+      "trades": 81,
+      "wins": 29,
+      "losses": 52,
+      "win_rate": 0.35802469135802467,
+      "net_pips": -304.71607142847023,
+      "net_money": -306.07647142847026,
+      "avg_r": -0.3780820964411792,
+      "profit_factor": 0.406172571583907
+    },
+    "EURUSD.sd": {
+      "trades": 81,
+      "wins": 27,
+      "losses": 54,
+      "win_rate": 0.3333333333333333,
+      "net_pips": -208.61964285706415,
+      "net_money": -209.35094285706413,
+      "avg_r": -0.358944988783296,
+      "profit_factor": 0.47088451773094386
+    },
+    "USDCAD.sd": {
+      "trades": 71,
+      "wins": 24,
+      "losses": 47,
+      "win_rate": 0.3380281690140845,
+      "net_pips": -305.83392857135516,
+      "net_money": -219.8073024169417,
+      "avg_r": -0.43514388307437335,
+      "profit_factor": 0.3966252203771701
+    },
+    "XAUUSD.pr": {
+      "trades": 71,
+      "wins": 24,
+      "losses": 47,
+      "win_rate": 0.3380281690140845,
+      "net_pips": -2436.1428571430315,
+      "net_money": -752.3848185715232,
+      "avg_r": -0.27437484144032326,
+      "profit_factor": 0.6260168884659721
+    },
+    "AUDUSD.pr": {
+      "trades": 43,
+      "wins": 16,
+      "losses": 27,
+      "win_rate": 0.37209302325581395,
+      "net_pips": -179.09464285716047,
+      "net_money": -180.93334285716048,
+      "avg_r": -0.6074823578847474,
+      "profit_factor": 0.31261943702489664
+    },
+    "USDJPY.pr": {
+      "trades": 43,
+      "wins": 16,
+      "losses": 27,
+      "win_rate": 0.37209302325581395,
+      "net_pips": -168.75892857150063,
+      "net_money": -108.89441878047718,
+      "avg_r": -0.32075639032421605,
+      "profit_factor": 0.38057609620836896
+    },
+    "NZDUSD.pr": {
+      "trades": 37,
+      "wins": 8,
+      "losses": 29,
+      "win_rate": 0.21621621621621623,
+      "net_pips": -136.13392857143913,
+      "net_money": -136.56042857143913,
+      "avg_r": -1.0144139737735516,
+      "profit_factor": 0.3513108004254488
+    },
+    "USDCHF.pr": {
+      "trades": 35,
+      "wins": 12,
+      "losses": 23,
+      "win_rate": 0.34285714285714286,
+      "net_pips": -118.325000000018,
+      "net_money": -148.38514030823117,
+      "avg_r": -0.5400475279428922,
+      "profit_factor": 0.3257215646818931
+    },
+    "GBPUSD.pr": {
+      "trades": 34,
+      "wins": 11,
+      "losses": 23,
+      "win_rate": 0.3235294117647059,
+      "net_pips": -69.07678571425046,
+      "net_money": -70.18918571425047,
+      "avg_r": -0.4386120990421143,
+      "profit_factor": 0.6382000736378319
+    },
+    "EURUSD.pr": {
+      "trades": 26,
+      "wins": 8,
+      "losses": 18,
+      "win_rate": 0.3076923076923077,
+      "net_pips": -90.57321428568521,
+      "net_money": -90.57321428568521,
+      "avg_r": -0.5075790300319738,
+      "profit_factor": 0.3450960644563093
+    },
+    "USDCAD.pr": {
+      "trades": 25,
+      "wins": 11,
+      "losses": 14,
+      "win_rate": 0.44,
+      "net_pips": -122.83035714283795,
+      "net_money": -88.79901625039514,
+      "avg_r": -0.719310464868877,
+      "profit_factor": 0.4068759227651133
+    }
+  },
+  "by_style": {
+    "scalp": {
+      "trades": 1323,
+      "wins": 514,
+      "losses": 809,
+      "win_rate": 0.3885109599395314,
+      "net_pips": -8915.910770677601,
+      "net_money": -3553.245418288662,
+      "avg_r": -0.319416624953247,
+      "profit_factor": 0.6899272188083256
+    },
+    "swing": {
+      "trades": 177,
+      "wins": 70,
+      "losses": 107,
+      "win_rate": 0.3954802259887006,
+      "net_pips": -3458.2101378447655,
+      "net_money": -1189.8097763864441,
+      "avg_r": -0.30957949320732225,
+      "profit_factor": 0.6150031738433872
+    },
+    "research": {
+      "trades": 86,
+      "wins": 27,
+      "losses": 59,
+      "win_rate": 0.313953488372093,
+      "net_pips": -2943.261785714476,
+      "net_money": -863.6896500000806,
+      "avg_r": -0.2252388304789196,
+      "profit_factor": 0.6523150233676704
+    }
+  },
+  "by_exploration": {
+    "exploration": {
+      "trades": 1569,
+      "wins": 604,
+      "losses": 965,
+      "win_rate": 0.3849585723390695,
+      "net_pips": -15375.093408522525,
+      "net_money": -5616.8594875323015,
+      "avg_r": -0.31517596413052107,
+      "profit_factor": 0.6656588985447566
+    },
+    "model-approved": {
+      "trades": 17,
+      "wins": 7,
+      "losses": 10,
+      "win_rate": 0.4117647058823529,
+      "net_pips": 57.71071428568149,
+      "net_money": 10.114642857114447,
+      "avg_r": -0.13195393007302292,
+      "profit_factor": 1.0431954341352656
+    }
+  },
+  "by_entry_rule": {
+    "rejection_support": {
+      "trades": 583,
+      "wins": 225,
+      "losses": 358,
+      "win_rate": 0.38593481989708406,
+      "net_pips": -1385.7022556395377,
+      "net_money": -2182.805042143361,
+      "avg_r": -0.349185324576837,
+      "profit_factor": 0.6494592348542741
+    },
+    "rejection_resistance": {
+      "trades": 566,
+      "wins": 224,
+      "losses": 342,
+      "win_rate": 0.3957597173144876,
+      "net_pips": -1134.4549028825102,
+      "net_money": -1328.1610418598088,
+      "avg_r": -0.3053281675845396,
+      "profit_factor": 0.7050202080178083
+    },
+    "momentum_continuation": {
+      "trades": 351,
+      "wins": 135,
+      "losses": 216,
+      "win_rate": 0.38461538461538464,
+      "net_pips": -9853.96375000032,
+      "net_money": -1232.0891106719366,
+      "avg_r": -0.28772928213588733,
+      "profit_factor": 0.6774904231938048
+    },
+    "rule:trend_pullback": {
+      "trades": 34,
+      "wins": 8,
+      "losses": 26,
+      "win_rate": 0.23529411764705882,
+      "net_pips": -1607.1307142857813,
+      "net_money": -735.6529385714609,
+      "avg_r": -0.46047559826112894,
+      "profit_factor": 0.34374537867418437
+    },
+    "rule:failed_breakout": {
+      "trades": 29,
+      "wins": 10,
+      "losses": 19,
+      "win_rate": 0.3448275862068966,
+      "net_pips": -1335.631071428652,
+      "net_money": -260.39874142860805,
+      "avg_r": -0.2046651189188116,
+      "profit_factor": 0.7013880346747039
+    },
+    "rule:breakout": {
+      "trades": 23,
+      "wins": 9,
+      "losses": 14,
+      "win_rate": 0.391304347826087,
+      "net_pips": -0.5000000000427463,
+      "net_money": 132.3620299999884,
+      "avg_r": 0.09656171166681882,
+      "profit_factor": 1.2695226575666476
+    }
+  },
+  "by_side": {
+    "SELL": {
+      "trades": 794,
+      "wins": 323,
+      "losses": 471,
+      "win_rate": 0.4068010075566751,
+      "net_pips": -5104.73043859706,
+      "net_money": -1548.4038541859336,
+      "avg_r": -0.2601616317837411,
+      "profit_factor": 0.7862532541585047
+    },
+    "BUY": {
+      "trades": 792,
+      "wins": 288,
+      "losses": 504,
+      "win_rate": 0.36363636363636365,
+      "net_pips": -10212.652255639783,
+      "net_money": -4058.3409904892537,
+      "avg_r": -0.36639642537340716,
+      "profit_factor": 0.5854539108911363
+    }
+  },
+  "by_exit_reason": {
+    "stop_loss": {
+      "trades": 788,
+      "wins": 0,
+      "losses": 788,
+      "win_rate": 0.0,
+      "net_pips": -58080.770000000666,
+      "net_money": -15942.62187003421,
+      "avg_r": -1.2141415160587008,
+      "profit_factor": 0.0
+    },
+    "expiry": {
+      "trades": 339,
+      "wins": 154,
+      "losses": 185,
+      "win_rate": 0.45427728613569324,
+      "net_pips": 1073.6199999998241,
+      "net_money": 81.3872331054988,
+      "avg_r": 0.002295182007241104,
+      "profit_factor": 1.074679126678512
+    },
+    "take_profit": {
+      "trades": 264,
+      "wins": 264,
+      "losses": 0,
+      "win_rate": 1.0,
+      "net_pips": 35127.117305764266,
+      "net_money": 8693.455169005712,
+      "avg_r": 1.4880964556023217,
+      "profit_factor": null
+    },
+    "trailing_stop": {
+      "trades": 195,
+      "wins": 193,
+      "losses": 2,
+      "win_rate": 0.9897435897435898,
+      "net_pips": 6562.649999999733,
+      "net_money": 1561.0346232478114,
+      "avg_r": 0.34027527765517773,
+      "profit_factor": 1041.689748831989
+    }
+  },
+  "by_regime": {
+    "ranging": {
+      "trades": 1065,
+      "wins": 402,
+      "losses": 663,
+      "win_rate": 0.37746478873239436,
+      "net_pips": -14783.941334587398,
+      "net_money": -4391.84914899811,
+      "avg_r": -0.318756375702996,
+      "profit_factor": 0.6361586646139139
+    },
+    "trending_down": {
+      "trades": 269,
+      "wins": 116,
+      "losses": 153,
+      "win_rate": 0.4312267657992565,
+      "net_pips": -1055.3844642859447,
+      "net_money": -452.41805995900216,
+      "avg_r": -0.24501067375586055,
+      "profit_factor": 0.830423319099873
+    },
+    "trending_up": {
+      "trades": 244,
+      "wins": 91,
+      "losses": 153,
+      "win_rate": 0.3729508196721312,
+      "net_pips": 272.51417606505674,
+      "net_money": -694.6980042261498,
+      "avg_r": -0.3556752356887069,
+      "profit_factor": 0.6822389151311906
+    },
+    "quiet": {
+      "trades": 5,
+      "wins": 0,
+      "losses": 5,
+      "win_rate": 0.0,
+      "net_pips": -70.59999999999955,
+      "net_money": -63.74281181292671,
+      "avg_r": -1.1082707928659983,
+      "profit_factor": 0.0
+    },
+    "volatile": {
+      "trades": 3,
+      "wins": 2,
+      "losses": 1,
+      "win_rate": 0.6666666666666666,
+      "net_pips": 320.02892857144184,
+      "net_money": -4.0368196789988975,
+      "avg_r": 0.3184061014542633,
+      "profit_factor": 0.910827928451533
+    }
+  },
+  "by_local_hour": {
+    "18": {
+      "trades": 117,
+      "wins": 54,
+      "losses": 63,
+      "win_rate": 0.46153846153846156,
+      "net_pips": 2055.374999999911,
+      "net_money": -32.616121964579534,
+      "avg_r": -0.10972234650296443,
+      "profit_factor": 0.9691428435173772
+    },
+    "17": {
+      "trades": 105,
+      "wins": 44,
+      "losses": 61,
+      "win_rate": 0.41904761904761906,
+      "net_pips": -1245.6414285715105,
+      "net_money": -397.80370707062497,
+      "avg_r": -0.24509812840886178,
+      "profit_factor": 0.629363828754721
+    },
+    "11": {
+      "trades": 99,
+      "wins": 34,
+      "losses": 65,
+      "win_rate": 0.3434343434343434,
+      "net_pips": -1242.8414285714916,
+      "net_money": -282.4691397434339,
+      "avg_r": -0.385663872125752,
+      "profit_factor": 0.6993399449332338
+    },
+    "12": {
+      "trades": 93,
+      "wins": 43,
+      "losses": 50,
+      "win_rate": 0.46236559139784944,
+      "net_pips": -124.08892857147697,
+      "net_money": -200.2573372638609,
+      "avg_r": -0.11739573751284843,
+      "profit_factor": 0.7318851245843636
+    },
+    "10": {
+      "trades": 88,
+      "wins": 32,
+      "losses": 56,
+      "win_rate": 0.36363636363636365,
+      "net_pips": -329.80214285712805,
+      "net_money": -188.30580136716435,
+      "avg_r": -0.4454847320812283,
+      "profit_factor": 0.750173939725768
+    },
+    "05": {
+      "trades": 81,
+      "wins": 30,
+      "losses": 51,
+      "win_rate": 0.37037037037037035,
+      "net_pips": -1176.7601785715208,
+      "net_money": -413.32898611838147,
+      "avg_r": -0.2726011021157266,
+      "profit_factor": 0.6391582866058142
+    },
+    "13": {
+      "trades": 80,
+      "wins": 24,
+      "losses": 56,
+      "win_rate": 0.3,
+      "net_pips": -1916.7674592732267,
+      "net_money": -295.6655041064638,
+      "avg_r": -0.3960857655541562,
+      "profit_factor": 0.5816403823834807
+    },
+    "19": {
+      "trades": 76,
+      "wins": 23,
+      "losses": 53,
+      "win_rate": 0.3026315789473684,
+      "net_pips": -846.4317857143357,
+      "net_money": -391.55137751746776,
+      "avg_r": -0.3579328616436751,
+      "profit_factor": 0.49031173847198095
+    },
+    "23": {
+      "trades": 74,
+      "wins": 27,
+      "losses": 47,
+      "win_rate": 0.36486486486486486,
+      "net_pips": 583.252142857079,
+      "net_money": -228.84302548417637,
+      "avg_r": -0.28685619049161515,
+      "profit_factor": 0.6487683366100552
+    },
+    "04": {
+      "trades": 73,
+      "wins": 38,
+      "losses": 35,
+      "win_rate": 0.5205479452054794,
+      "net_pips": -376.62071428578685,
+      "net_money": -156.49955851191442,
+      "avg_r": -0.04248781304358951,
+      "profit_factor": 0.8352366197399249
+    },
+    "20": {
+      "trades": 71,
+      "wins": 29,
+      "losses": 42,
+      "win_rate": 0.4084507042253521,
+      "net_pips": -110.41497180456363,
+      "net_money": -805.6511600284324,
+      "avg_r": -0.5209896704880952,
+      "profit_factor": 0.37226116987356056
+    },
+    "15": {
+      "trades": 70,
+      "wins": 27,
+      "losses": 43,
+      "win_rate": 0.38571428571428573,
+      "net_pips": -896.3976785714588,
+      "net_money": -265.9356176771873,
+      "avg_r": -0.3681329462080706,
+      "profit_factor": 0.5978533534900506
+    },
+    "16": {
+      "trades": 69,
+      "wins": 22,
+      "losses": 47,
+      "win_rate": 0.3188405797101449,
+      "net_pips": -655.7953571429134,
+      "net_money": -182.22934039121952,
+      "avg_r": -0.42447047925113024,
+      "profit_factor": 0.7314264372712279
+    },
+    "00": {
+      "trades": 65,
+      "wins": 17,
+      "losses": 48,
+      "win_rate": 0.26153846153846155,
+      "net_pips": -2287.4858928571857,
+      "net_money": -565.3810371897828,
+      "avg_r": -1.2299757098829027,
+      "profit_factor": 0.3486912148307204
+    },
+    "22": {
+      "trades": 62,
+      "wins": 30,
+      "losses": 32,
+      "win_rate": 0.4838709677419355,
+      "net_pips": 438.37910714281753,
+      "net_money": -38.44411997187481,
+      "avg_r": -0.05262749115634194,
+      "profit_factor": 0.9217049876139888
+    },
+    "21": {
+      "trades": 56,
+      "wins": 20,
+      "losses": 36,
+      "win_rate": 0.35714285714285715,
+      "net_pips": -2615.036785714323,
+      "net_money": -321.73944119175746,
+      "avg_r": -0.29463968683399244,
+      "profit_factor": 0.5486240684424741
+    },
+    "03": {
+      "trades": 52,
+      "wins": 20,
+      "losses": 32,
+      "win_rate": 0.38461538461538464,
+      "net_pips": -825.8258270677075,
+      "net_money": -162.5419474412065,
+      "avg_r": -0.25753091042621185,
+      "profit_factor": 0.7617551567131534
+    },
+    "06": {
+      "trades": 51,
+      "wins": 11,
+      "losses": 40,
+      "win_rate": 0.21568627450980393,
+      "net_pips": -2742.6905357143705,
+      "net_money": -415.9277507305313,
+      "avg_r": -0.4674049626107953,
+      "profit_factor": 0.41671205486306945
+    },
+    "09": {
+      "trades": 51,
+      "wins": 19,
+      "losses": 32,
+      "win_rate": 0.37254901960784315,
+      "net_pips": -1370.745714285802,
+      "net_money": -442.58101767897955,
+      "avg_r": -0.39443490803323933,
+      "profit_factor": 0.4125777847580595
+    },
+    "14": {
+      "trades": 45,
+      "wins": 14,
+      "losses": 31,
+      "win_rate": 0.3111111111111111,
+      "net_pips": -496.53357142861836,
+      "net_money": -88.96419320591922,
+      "avg_r": -0.3790035569381421,
+      "profit_factor": 0.7709351699073158
+    },
+    "07": {
+      "trades": 36,
+      "wins": 14,
+      "losses": 22,
+      "win_rate": 0.3888888888888889,
+      "net_pips": 1689.5762499999728,
+      "net_money": 18.03891884012485,
+      "avg_r": -0.06909225420136382,
+      "profit_factor": 1.0503927808816507
+    },
+    "08": {
+      "trades": 29,
+      "wins": 18,
+      "losses": 11,
+      "win_rate": 0.6206896551724138,
+      "net_pips": -352.42482142861445,
+      "net_money": 186.0455930490758,
+      "avg_r": 0.20920001662600968,
+      "profit_factor": 1.7126387027679284
+    },
+    "02": {
+      "trades": 26,
+      "wins": 13,
+      "losses": 13,
+      "win_rate": 0.5,
+      "net_pips": 48.78803571423629,
+      "net_money": 120.22941434245467,
+      "avg_r": 0.04226250728370229,
+      "profit_factor": 1.5128515580481179
+    },
+    "01": {
+      "trades": 17,
+      "wins": 8,
+      "losses": 9,
+      "win_rate": 0.47058823529411764,
+      "net_pips": -520.4480075188258,
+      "net_money": -54.32258625188418,
+      "avg_r": -0.18231802679382642,
+      "profit_factor": 0.651793439126511
+    }
+  },
+  "by_strategy_version": {
+    "strat-56b6c2896e": {
+      "trades": 541,
+      "wins": 212,
+      "losses": 329,
+      "win_rate": 0.39186691312384475,
+      "net_pips": -1401.307913534112,
+      "net_money": -1665.6288318419363,
+      "avg_r": -0.3694008175574453,
+      "profit_factor": 0.6549949130409463
+    },
+    "strat-1c937ed400": {
+      "trades": 446,
+      "wins": 173,
+      "losses": 273,
+      "win_rate": 0.38789237668161436,
+      "net_pips": -2723.055357143195,
+      "net_money": -1130.0075044721239,
+      "avg_r": -0.2692630745181147,
+      "profit_factor": 0.6749993485083651
+    },
+    "strat-f85f55f98f": {
+      "trades": 336,
+      "wins": 129,
+      "losses": 207,
+      "win_rate": 0.38392857142857145,
+      "net_pips": -4791.547500000294,
+      "net_money": -757.6090819746022,
+      "avg_r": -0.3055089919032402,
+      "profit_factor": 0.7598409493901277
+    },
+    "strat-20c412defc": {
+      "trades": 86,
+      "wins": 35,
+      "losses": 51,
+      "win_rate": 0.4069767441860465,
+      "net_pips": 1787.588433583878,
+      "net_money": -381.376981215724,
+      "avg_r": -0.3460234725821941,
+      "profit_factor": 0.7432845059866297
+    },
+    "strat-a290cf732c": {
+      "trades": 59,
+      "wins": 24,
+      "losses": 35,
+      "win_rate": 0.4067796610169492,
+      "net_pips": 11.086428571386744,
+      "net_money": -350.8559710995062,
+      "avg_r": -0.2702376580484162,
+      "profit_factor": 0.5853905555520671
+    },
+    "rule-trend_pullback-acf3f57d": {
+      "trades": 34,
+      "wins": 8,
+      "losses": 26,
+      "win_rate": 0.23529411764705882,
+      "net_pips": -1607.1307142857813,
+      "net_money": -735.6529385714609,
+      "avg_r": -0.46047559826112894,
+      "profit_factor": 0.34374537867418437
+    },
+    "strat-0c5bd67174": {
+      "trades": 32,
+      "wins": 11,
+      "losses": 21,
+      "win_rate": 0.34375,
+      "net_pips": -5256.88500000003,
+      "net_money": -457.57682407121405,
+      "avg_r": -0.28417280721158716,
+      "profit_factor": 0.3968191018379718
+    },
+    "rule-breakout-8d54bf35": {
+      "trades": 23,
+      "wins": 9,
+      "losses": 14,
+      "win_rate": 0.391304347826087,
+      "net_pips": -0.5000000000427463,
+      "net_money": 132.3620299999884,
+      "avg_r": 0.09656171166681882,
+      "profit_factor": 1.2695226575666476
+    },
+    "rule-failed_breakout-0f3a97a6": {
+      "trades": 15,
+      "wins": 4,
+      "losses": 11,
+      "win_rate": 0.26666666666666666,
+      "net_pips": -1118.7585714286024,
+      "net_money": -221.8314071428697,
+      "avg_r": -0.3342707926172814,
+      "profit_factor": 0.541483355612688
+    },
+    "rule-failed_breakout-6959798e": {
+      "trades": 14,
+      "wins": 6,
+      "losses": 8,
+      "win_rate": 0.42857142857142855,
+      "net_pips": -216.8725000000495,
+      "net_money": -38.56733428573837,
+      "avg_r": -0.0658018970990225,
+      "profit_factor": 0.9006580812889501
+    }
+  },
+  "by_model_version_count": 1468,
+  "exits": {
+    "stop_loss": {
+      "trades": 788,
+      "avg_r": -1.2141415160587008,
+      "median_hold_seconds": 1174.369,
+      "net_pips": -58080.770000000666
+    },
+    "take_profit": {
+      "trades": 264,
+      "avg_r": 1.4880964556023217,
+      "median_hold_seconds": 1770.993,
+      "net_pips": 35127.117305764266
+    },
+    "trailing_stop": {
+      "trades": 195,
+      "avg_r": 0.34027527765517773,
+      "median_hold_seconds": 2305.189,
+      "net_pips": 6562.649999999733
+    },
+    "expiry": {
+      "trades": 339,
+      "avg_r": 0.002295182007241104,
+      "median_hold_seconds": 3601.159,
+      "net_pips": 1073.6199999998241
+    },
+    "stop_loss_realized_vs_planned": 1.2141415160587008,
+    "mfe_mae": {
+      "recorded_trades": 1360,
+      "losers_that_reached_+0.5R": 160,
+      "losers_that_reached_+1R": 11,
+      "avg_winner_mfe_r": 1.3680587873196086,
+      "avg_winner_realized_r": 0.8664661306392365,
+      "avg_mae_r": -0.7983834837475017
+    }
+  },
+  "costs": {
+    "spread_cost": 1703.478450985006,
+    "slippage_cost": 2546.238505640037,
+    "commission": 0.0,
+    "swap": -37.0718190770638,
+    "avg_cost_r": 0.2623031086799265,
+    "avg_risk_money": 18.48082037624933,
+    "median_stop_distance_pips": 15.112280701761183,
+    "stop_distance_note": "some stops are the final (trailed) stop; the initial stop was not stored"
+  },
+  "spacing": {
+    "median_gap_seconds": 2053.667,
+    "reentries_within_60s": 137,
+    "reentries_after_loss_within_300s": 83
+  },
+  "integrity": {
+    "issues": {
+      "initial_stop_wrong_side": [
+        "a581ad2ea1a4431199f65067073e19be",
+        "ab8d117195cb40ffa95df982910d640d"
+      ],
+      "inconsistent_money_per_price": [
+        "USDCAD.sd",
+        "USDCHF.sd",
+        "USDJPY.sd"
+      ],
+      "overlapping_positions": [
+        [
+          "538ccbe13f5949fdbfa66443d00c72de",
+          "3d3a238d6b3d48ce957a6f97b8719a27"
+        ],
+        [
+          "d53e486cc88644a2aa557219695b2abf",
+          "b73ec723e2ca475c89ca792c97387d5c"
+        ],
+        [
+          "89172136edef47d3aa28b7dc7f18cd98",
+          "9cec09bedf9948c3b167726651b17d41"
+        ],
+        [
+          "9cec09bedf9948c3b167726651b17d41",
+          "b013ddfc69ac40839937e6f20783d5f7"
+        ],
+        [
+          "b013ddfc69ac40839937e6f20783d5f7",
+          "15a370ef26bd4a9183d5d15822fea821"
+        ],
+        [
+          "9d4d5f51ebaf4d98915e00dd86b55e50",
+          "c3bb4ec671ea4478951f770c65b5a740"
+        ],
+        [
+          "48cb10f5e5c2409485c6850f4bab092b",
+          "e9b028651d694c9e856f67b9d21f769b"
+        ],
+        [
+          "6111018bf1714f638dedd999edf05f7c",
+          "75ff1ef2add34dd1b40bb78e33049775"
+        ],
+        [
+          "75ff1ef2add34dd1b40bb78e33049775",
+          "6f76f439529340fbbba7141e44f6952a"
+        ],
+        [
+          "c5be39e9c20d4b12a550d1a3f534c7d8",
+          "a77fa18362af4aefaf45008f9292f83b"
+        ],
+        [
+          "a77fa18362af4aefaf45008f9292f83b",
+          "496c3f4684fc41b0bf74e4fd8678dd5d"
+        ],
+        [
+          "fc8c394e17f0489baaa105874481f0ab",
+          "9f874d8ae1944782a892a95764db746c"
+        ],
+        [
+          "050f322622bf4cdca990c3f54daf2a9f",
+          "ebb4075da01e466dbaa4d7bd5df2cb96"
+        ],
+        [
+          "257e9ac9b6c143f09b0b474231c99b9b",
+          "eed58c18d9494e178fdb0974e1d4fb2d"
+        ],
+        [
+          "be634e92dd1b4e85a5bbc1f47261a31b",
+          "18e3c60b989e49fb9a439e7af48e6d04"
+        ],
+        [
+          "070d5a0ed3cf4e18b3dcd95d19186c97",
+          "26f40085c87041f3a86a8d16ea1ea805"
+        ],
+        [
+          "26f40085c87041f3a86a8d16ea1ea805",
+          "9e1101164f1d448c83b6dca6334f949c"
+        ],
+        [
+          "d2f8e99a38114187a87d4097730d8ef7",
+          "4eeb6f6028b5494d9a0ea328ff70ac14"
+        ],
+        [
+          "b38887740d83443593b5f4537733da0a",
+          "294633677821466cbc5cc207b1068bb3"
+        ],
+        [
+          "294633677821466cbc5cc207b1068bb3",
+          "9c9918905d5b45c4bcab0ed8092a7d63"
+        ],
+        [
+          "67907b99464a4e108183726fe3e40b1f",
+          "73ba282986c04f7aaf6b10c1ea64b4b0"
+        ],
+        [
+          "aebe5ade22804f589fbfa38c24c127fa",
+          "2f0791ba3a624180b922673a9a732427"
+        ],
+        [
+          "d6e0ee2920cb45c083dad3128b6068b4",
+          "8bf0d1a33e694010b87c4c87d8673b41"
+        ]
+      ]
+    },
+    "implied_money_per_price_lot": {
+      "XAUUSD.sd": {
+        "min": 99.99999999999999,
+        "max": 100.00000000000001
+      },
+      "USDCAD.sd": {
+        "min": 69928.11389891192,
+        "max": 71533.82834742551
+      },
+      "AUDUSD.sd": {
+        "min": 99999.99999999997,
+        "max": 100000.0
+      },
+      "GBPUSD.sd": {
+        "min": 99999.99999999999,
+        "max": 100000.0
+      },
+      "USDCHF.sd": {
+        "min": 119554.30156377028,
+        "max": 122010.73694485116
+      },
+      "USDJPY.sd": {
+        "min": 626.6017507252915,
+        "max": 637.5274136787883
+      },
+      "EURUSD.sd": {
+        "min": 99999.99999999999,
+        "max": 100000.0
+      },
+      "NZDUSD.sd": {
+        "min": 99999.99999999999,
+        "max": 100000.0
+      },
+      "BTCUSD.lv": {
+        "min": 0.9999999999999999,
+        "max": 1.0000000000000002
+      },
+      "AUDUSD.pr": {
+        "min": 99999.99999999999,
+        "max": 100000.0
+      },
+      "NZDUSD.pr": {
+        "min": 99999.99999999999,
+        "max": 100000.0
+      },
+      "USDJPY.pr": {
+        "min": 632.167195579887,
+        "max": 633.0917033332279
+      },
+      "USDCAD.pr": {
+        "min": 70873.73136020862,
+        "max": 71498.53785490087
+      },
+      "XAUUSD.pr": {
+        "min": 99.99999999999999,
+        "max": 100.00000000000001
+      },
+      "GBPUSD.pr": {
+        "min": 99999.99999999999,
+        "max": 100000.0
+      },
+      "EURUSD.pr": {
+        "min": 99999.99999999999,
+        "max": 100000.0
+      },
+      "USDCHF.pr": {
+        "min": 121991.38740804896,
+        "max": 122749.08858801721
+      }
+    },
+    "clean": false
+  }
+}

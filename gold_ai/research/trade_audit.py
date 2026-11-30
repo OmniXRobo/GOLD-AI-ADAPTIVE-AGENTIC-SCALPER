@@ -78,7 +78,18 @@ def _by(ts: list[SimTrade], key) -> dict[str, dict]:
 
 def _binom_sf_le(k: int, n: int, p: float) -> float:
     """P(X <= k) for X ~ Binomial(n, p)."""
-    return sum(math.comb(n, i) * p ** i * (1 - p) ** (n - i) for i in range(k + 1))
+    if p <= 0.0:
+        return 1.0
+    if p >= 1.0:
+        return 1.0 if k >= n else 0.0
+    # summed in log space: math.comb(n, i) overflows a float for n in the low thousands
+    lp, lq = math.log(p), math.log1p(-p)
+    logs = [math.lgamma(n + 1) - math.lgamma(i + 1) - math.lgamma(n - i + 1) + i * lp + (n - i) * lq
+            for i in range(k + 1)]
+    if not logs:
+        return 0.0
+    m = max(logs)
+    return min(1.0, math.exp(m) * sum(math.exp(x - m) for x in logs))
 
 
 def headline(ts: list[SimTrade]) -> dict:

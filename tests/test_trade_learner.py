@@ -116,6 +116,12 @@ def test_context_agent_records_news_intermarket_and_technical_data():
     assert "tech_spread_atr" in ctx and "regime_hmm" in ctx and "errors" not in ctx
     eur = TradeContextAgent(news=news).snapshot("EURUSD.sd", ticks[-1], state)
     assert eur["news_minutes_to_next_high"] == 5.0                      # EUR events count for EURUSD
+    # the real NewsAgent exposes `events` as a property (a list); this raised TypeError in production
+    from gold_ai.news.agent import NewsAgent
+    real = NewsAgent()
+    real.add_events(news.events())
+    gold = TradeContextAgent(news=real).snapshot("XAUUSD.sd", ticks[-1], state)
+    assert "errors" not in gold and gold["news_minutes_since_last_high"] == 30.0
 
 
 def test_loop_stores_context_with_each_trade_without_changing_decisions(settings, spec):
