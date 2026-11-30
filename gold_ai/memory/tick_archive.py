@@ -118,13 +118,16 @@ class TickArchive:
 
 
 def archive_old_ticks(store, archive: TickArchive, older_than: datetime,
-                      stop: threading.Event | None = None) -> dict[str, int]:
+                      stop: threading.Event | None = None,
+                      pairs: set[tuple[str, str]] | None = None) -> dict[str, int]:
     """Moves every stored tick before the UTC day of `older_than` into the archive, one broker/symbol/day at a
-    time: write + verify the file, then delete those rows. Returns ticks archived per 'broker:symbol'."""
+    time: write + verify the file, then delete those rows. `pairs` limits it to some (broker, symbol). Returns ticks archived per 'broker:symbol'."""
     cutoff_day = older_than.astimezone(timezone.utc).date()
     cutoff = _day_start(cutoff_day)
     done: dict[str, int] = {}
     for broker, symbol in store.tick_pairs():
+        if pairs is not None and (broker, symbol) not in pairs:
+            continue
         key = f"{broker}:{symbol}"
         while not (stop and stop.is_set()):
             first = store.first_db_tick_time(broker, symbol)
