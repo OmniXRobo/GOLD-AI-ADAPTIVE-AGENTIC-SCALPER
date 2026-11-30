@@ -262,6 +262,10 @@ def main(argv: list[str] | None = None) -> int:
     rv.add_argument("--service-port", type=int, default=8001, help="refuse to run while this port answers")
     rv.add_argument("--dry-run", action="store_true")
 
+    cp = sub.add_parser("compact-db", help="SQLite: write a compact copy (VACUUM INTO), verify it, replace the "
+                                           "original; service must be stopped")
+    cp.add_argument("--service-port", type=int, default=8001)
+
     ul = sub.add_parser("unlock-strategy", help="owner only: close a strategy safety lock (asks the owner password)")
     ul.add_argument("--owner", default="Owner")
     ul.add_argument("--target", default="family:adaptive-v1")
@@ -293,6 +297,20 @@ def main(argv: list[str] | None = None) -> int:
         done = archive_old_ticks(store, store.tick_archive, datetime.now(timezone.utc) - _td(days=days))
         store.audit("cli", "ticks_archived", {"older_than_days": days, **done})
         print(json.dumps(done, indent=2))
+        return
+
+    if a.cmd == "compact-db":
+        import socket
+        from .memory.compact import compact
+        if not settings.database_url.startswith("sqlite:///"):
+            raise SystemExit("compact-db is for SQLite databases only")
+        with socket.socket() as sk:
+            sk.settimeout(1)
+            if sk.connect_ex(("127.0.0.1", a.service_port)) == 0:
+                raise SystemExit(f"the service still answers on port {a.service_port}; stop it first. Nothing changed")
+        store.engine.dispose()
+        rep = compact(settings.database_url.removeprefix("sqlite:///"))
+        print(json.dumps({k: v for k, v in rep.items() if k != "tables"}, indent=2))
         return
 
     if a.cmd == "reset-virtual":
