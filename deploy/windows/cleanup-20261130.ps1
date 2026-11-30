@@ -20,6 +20,17 @@ function Remove-Old($path, $days, $label) {
     Say ("{0}: removed {1} of {2} files, {3:N0} MB" -f $label, $n, @($files).Count, ($bytes / 1MB))
 }
 $py = Join-Path $root ".venv\Scripts\python.exe"
+# Python writes its INFO log lines to stderr; under ErrorActionPreference=Stop, Windows PowerShell 5.1 turns the
+# first such line into a terminating error (this stopped the first run). Run Python with Continue and judge it
+# by its exit code only.
+function Invoke-Py([string[]]$pyArgs) {
+    $old = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    & $py @pyArgs 2>&1 | Where-Object { "$_" -notmatch "tick archive:" } | ForEach-Object { Add-Content $log "$_" }
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = $old
+    if ($code -ne 0) { throw "python $($pyArgs -join ' ') failed (exit $code); see $log" }
+}
 $mq = Join-Path $env:APPDATA "MetaQuotes\Terminal"
 $before = FreeGB
 Say "START cleanup; C: free $before GB; DB $([math]::Round((Get-Item data\gold_ai.db).Length / 1GB, 2)) GB"
@@ -34,12 +45,16 @@ if (Get-NetTCPConnection -LocalPort 8001 -State Listen -ErrorAction SilentlyCont
 Say "service stopped"
 
 try {
-    # 2. A1-A8: archive to backups\pre-reset-*.jsonl.gz, verify, delete
-    & $py -m gold_ai --config config.local.json reset-virtual --items A1,A2,A3,A4,A5,A6,A7,A8 `
-        --approved-by "owner mignas, project thread, 'Approve all', 2026-11-30 09:04 UTC" 2>&1 |
-        Where-Object { "$_" -notmatch "tick archive:" } | ForEach-Object { Add-Content $log "$_" }
-    if ($LASTEXITCODE -ne 0) { throw "reset-virtual failed (exit $LASTEXITCODE); see $log" }
-    Say "A1-A8 done"
+    # 2. A1-A8. The first run (10:18 UTC) completed A1-A6 and part of A7 before PowerShell stopped on Python's log
+    #    output; only A7 and A8 are left. A1-A6 are not run again: they would delete the fresh engines' new state.
+    $done = & $py -c "import sqlite3;c=sqlite3.connect('data/gold_ai.db');print(c.execute('select count(*) from audit_log where action=?',('virtual_reset',)).fetchone()[0])"
+    if ("$done".Trim() -eq "0") {
+        Invoke-Py @("-m", "gold_ai", "--config", "config.local.json", "reset-virtual", "--items", "A7,A8",
+                    "--approved-by", "owner mignas, project thread, 'Approve all', 2026-11-30 09:04 UTC")
+        # results are counted from the first reset run, when the virtual history was removed
+        Invoke-Py @("-c", "import sqlite3,json;c=sqlite3.connect('data/gold_ai.db');c.execute('update kv_state set value=? where key=?',(json.dumps({'v':'2026-11-30T10:18:19+00:00'}),'adaptive_review:since'));c.commit()")
+        Say "A7-A8 done; results counted from 2026-11-30 10:18 UTC"
+    } else { Say "reset already recorded, skipped" }
 
     # 3. C1-C4, D1-D2
     Remove-Old (Join-Path $mq "FE03D68273D9C1C1A4C55978BE0380F1\Tester\logs") 0 "C1 MT5_Research tester logs"
@@ -52,12 +67,11 @@ try {
     Say "files done; C: free $(FreeGB) GB"
 
     # 4. B1: compact the database (needs free space about the size of the remaining data)
-    & $py -m gold_ai --config config.local.json compact-db 2>&1 | ForEach-Object { Add-Content $log "$_" }
-    if ($LASTEXITCODE -ne 0) { throw "compact-db failed (exit $LASTEXITCODE); the original database is unchanged" }
+    Invoke-Py @("-m", "gold_ai", "--config", "config.local.json", "compact-db")
     Say "B1 done; DB $([math]::Round((Get-Item data\gold_ai.db).Length / 1GB, 2)) GB; C: free $(FreeGB) GB"
 
     # 5. retention policy approved: automatic safe cleanup on; MT5_1 terminal logs kept 7 days
-    & $py -c "import json;p='config.local.json';d=json.load(open(p,encoding='utf-8-sig'));d['storage_auto_cleanup']=True;d['storage_extra_log_dirs']=[r'%APPDATA%\MetaQuotes\Terminal\BF16A1364B5EB523A7369E9EB554A60B\logs'];json.dump(d,open(p,'w',encoding='utf-8'),indent=4)"
+    Invoke-Py @("-c", "import json;p='config.local.json';d=json.load(open(p,encoding='utf-8-sig'));d['storage_auto_cleanup']=True;d['storage_extra_log_dirs']=[r'%APPDATA%\MetaQuotes\Terminal\BF16A1364B5EB523A7369E9EB554A60B\logs'];json.dump(d,open(p,'w',encoding='utf-8'),indent=4)")
     Say "storage_auto_cleanup enabled"
 }
 finally {
@@ -68,4 +82,5 @@ finally {
 }
 $after = FreeGB
 Say ("END; C: free before {0} GB, after {1} GB, recovered {2:N2} GB" -f $before, $after, ($after - $before))
+
 
