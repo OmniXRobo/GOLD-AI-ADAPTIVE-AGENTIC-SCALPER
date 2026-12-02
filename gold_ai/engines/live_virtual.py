@@ -275,4 +275,6 @@ class LiveVirtualEngine:
             "last_tick": self._last_tick_time.isoformat() if self._last_tick_time else None,
             "fills": "estimated (virtual)",
             "investigation": investigation.blocking(self.store, self.agent.params.version()),
+            "performance_guard": (self.loop.performance_guard.verdict(self.agent.params.version())
+                                  if getattr(self.loop, "performance_guard", None) is not None else None),
         }

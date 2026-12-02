@@ -66,6 +66,9 @@ class TradingLoop:
         # Optional (tick, market state) -> dict stored as trade.context["context"] when an order is placed
         # (market/trade_context.py). Recorded for later measurement only; it never changes a decision.
         self.context_provider: Callable | None = None
+        # Optional agents.performance_guard.PerformanceGuard: stops exploration entries of a strategy whose own
+        # closed virtual trades show it is losing (model-approved entries still pass).
+        self.performance_guard = None
 
     def step(self, tick: Tick) -> list[SimTrade]:
         return self.process(tick, self.market.on_tick(tick))
@@ -99,6 +102,7 @@ class TradingLoop:
 
         for t in closed:
             self._after_close(t)
+        self._sync_exposure()
 
         # Rule agents decide once per closed bar of their trigger timeframe; the adaptive agent every n ticks.
         gate = getattr(self.agent, "decide_on_bar_close", None)
@@ -130,6 +134,12 @@ class TradingLoop:
             verdict_info = {"approved": v.approved, "reasons": v.reasons, "lots": v.lots,
                             "style": self.agent.params.style, "risk_rule_version": v.rule_version}
             if v.approved:
+                block = self._entry_block(d.proposal)
+                if block:
+                    v.approved = False
+                    v.reasons = [block]
+                    verdict_info.update(approved=False, reasons=[block])
+            if v.approved:
                 d.proposal.lots = v.lots
                 ctx = {"regime": state.regime, "features": dict(d.features), "confidence": d.confidence,
                        "style": self.agent.params.style,
@@ -149,6 +159,31 @@ class TradingLoop:
                     self.stats.rejection_reasons[k] = self.stats.rejection_reasons.get(k, 0) + 1
         if self.on_decision:
             self.on_decision(d, verdict_info)
+
+    def _entry_block(self, p: TradeProposal) -> str | None:
+        """Checks after the risk veto that need state shared with other engines. Returns a refusal reason."""
+        guard = self.performance_guard
+        if guard is not None and "[EXPLORATION]" in p.explanation:
+            why = guard.benched(p.strategy_version)
+            if why:
+                return f"strategy {p.strategy_version} {why}; exploration entries stopped"
+        shared = getattr(self.risk, "shared", None)
+        if shared is not None and hasattr(shared, "claim"):
+            other = shared.claim(self.spec.broker, self.spec.symbol, self.risk.owner_tag, p.side.value)
+            if other is not None:
+                return f"{self.spec.symbol} {p.side.value} already open on {other or 'another engine'} (no doubled exposure)"
+        return None
+
+    def _sync_exposure(self) -> None:
+        shared = getattr(self.risk, "shared", None)
+        if shared is None or not hasattr(shared, "sync"):
+            return
+        side = None
+        if self.sim.positions:
+            side = self.sim.positions[0].trade.side.value
+        elif self.pending is not None:
+            side = self.pending[0].side.value
+        shared.sync(self.spec.broker, self.spec.symbol, self.risk.owner_tag, side)
 
     def _widen_for_cost(self, p: TradeProposal, tick: Tick) -> None:
         """Owner choice (2026-11-25): when costs would exceed `max_cost_to_risk_pct` of the risk, widen the stop
@@ -185,6 +220,8 @@ class TradingLoop:
 
     def _after_close(self, t: SimTrade) -> None:
         self.equity += t.net_pnl
+        if self.performance_guard is not None:
+            self.performance_guard.invalidate(t.strategy_version)
         self.risk.on_trade_closed(t.net_pnl, t.exit_time)
         self.risk.on_equity(self.equity, t.exit_time)
         if self.learn and "features" in t.context:

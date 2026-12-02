@@ -115,6 +115,7 @@ class AppState:
         self.connectors: dict[str, Any] = {}          # broker -> MT5ReadOnlyConnector
         self.collectors: dict[str, Any] = {}          # broker symbol -> TickCollector
         self.demo_mirrors: dict[str, Any] = {}        # engine key -> DemoMirror (demo account execution)
+        self.performance_guard: Any = None            # agents.performance_guard.PerformanceGuard
         self.extras: dict[str, Callable[..., Any]] = {}  # optional providers: news, signals, maturity...
 
 

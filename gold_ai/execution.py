@@ -15,6 +15,8 @@ Demo fills are recorded only in the kv log "demo_execution_log" — never in Mem
 """
 from __future__ import annotations
 
+import re
+
 import logging
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -43,6 +45,19 @@ _SYMBOL_FILLING_FOK, _SYMBOL_FILLING_IOC = 1, 2
 _SYMBOL_TRADE_MODE = {0: "disabled", 1: "longonly", 2: "shortonly", 3: "closeonly", 4: "full"}
 _ACCOUNT_TRADE_MODES = {0: "demo", 1: "contest", 2: "real"}
 _EXEMODE_MARKET, _EXEMODE_EXCHANGE = 2, 3
+
+
+def order_comment(strategy_version: str) -> str:
+    """Short ASCII order comment. MT5's Python API refused "goldai rule-failed_breakout-ff8da1ca" cut to 31
+    characters with (-2, 'Invalid "comment" argument') on the Equiti demo (2026-12-01), while the 23-character
+    "goldai strat-56b6c2896e" passed. Keep it to letters, digits, '-' and space, at most 24 characters:
+    rule-<setup>-<hash> becomes r-<hash>."""
+    v = strategy_version or ""
+    m = re.fullmatch(r"rule-.*-([0-9a-f]{6,})", v)
+    if m:
+        v = "r-" + m.group(1)
+    v = re.sub(r"[^A-Za-z0-9-]", "", v)
+    return ("goldai " + v)[:24].rstrip()
 
 
 @dataclass
@@ -232,7 +247,7 @@ class MT5ExecutionAdapter:
             "tp": round(proposal.take_profit, d),
             "deviation": int(self.deviation),
             "magic": int(self.magic),
-            "comment": f"goldai {proposal.strategy_version}"[:31],
+            "comment": order_comment(proposal.strategy_version),
             "type_time": self.c("ORDER_TIME_GTC"),
             "type_filling": meta["type_filling"],
         }

@@ -320,6 +320,9 @@ def build_runtime(settings: Settings, store: MemoryStore, *, use_mt5: bool = Fal
     engines: list = []
     from .risk.engine import SymbolGuard
     symbol_guard = SymbolGuard()   # entry spacing and loss pause per symbol across the scalp and swing engines
+    from .agents.performance_guard import PerformanceGuard
+    perf_guard = PerformanceGuard(store) if settings.performance_guard_enabled else None
+    state.performance_guard = perf_guard
     lanes: list = []
     collectors: dict[str, object] = {}
     if use_mt5:
@@ -366,6 +369,7 @@ def build_runtime(settings: Settings, store: MemoryStore, *, use_mt5: bool = Fal
                 sfx = "" if style == "scalp" else f":{style}"
                 state.virtual_engines[f"{spec.broker}:{spec.symbol}{sfx}"] = engine
                 engine.loop.risk.shared, engine.loop.risk.owner_tag = symbol_guard, f"{style} engine"
+                engine.loop.performance_guard = perf_guard
                 engines.append(engine)
                 name = f"live_virtual{sfx}{tag}"
                 supervisor.register(name, _engine_worker(engine, heartbeats, name))
@@ -379,6 +383,11 @@ def build_runtime(settings: Settings, store: MemoryStore, *, use_mt5: bool = Fal
                         log.warning("research lane %s not started: %s", cfg, e)
                         continue
                     state.research_lanes[lane.key] = lane
+                    # Lanes share only the exposure check (no doubled same-direction position on the symbol);
+                    # their measurement risk keeps its own spacing rules.
+                    lane.loop.risk.shared, lane.loop.risk.shared_spacing = symbol_guard, False
+                    lane.loop.risk.owner_tag = f"research {lane.agent.params.setup} rr{lane.agent.params.risk_reward:g}"
+                    lane.loop.performance_guard = perf_guard
                     lanes.append(lane)
                     name = f"research_lane:{lane.agent.params.setup}{tag}"
                     if name in supervisor.status():   # second lane of the same setup (different variant)

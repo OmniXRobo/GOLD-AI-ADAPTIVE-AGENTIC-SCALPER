@@ -1,5 +1,14 @@
 # Project status — 2026-11-30 (session 8, master audit / repair spec)
 
+## Session 9 (virtual results after the reset, 2026-12-02, branch claude/project-thread-11y0gz)
+- Owner: results improved after the reset but asked for more. Audit of the 86 virtual trades since the reset
+  (docs/audit/VIRTUAL_AUDIT_2026-12-02.md): net +16.58 virtual, −0.08 R/trade. Scalp engine (S/R rejection) −497.32,
+  −0.40 R on 43 trades; swing +128.91; research setups +384.98. Two failed-breakout lanes opened identical trades;
+  demo copies of research trades refused for an over-long order comment.
+- Fixed: performance guard benches a strategy's exploration entries once its own results are clearly negative
+  (≥ 30 trades); no doubled same-direction exposure per symbol across engines and research lanes; short order
+  comments. Real-money trading stays disabled; demo AutoTrading at Equiti is still off (retcode 10026).
+
 ## Session 8 (master audit and repair spec, 2026-11-30, branch claude/project-thread-yiqmx6)
 - Owner sent a large audit/repair/upgrade spec and reported "70–80 % of virtual trades lose".
 - Verified on the VPS database: 1,586 closed virtual trades, **61.5 % lost**, net −5,606.74 (virtual), −0.31 R per

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
@@ -80,6 +81,11 @@ class SymbolGuard:
     def __init__(self):
         self.last_entry: dict[tuple[str, str], tuple[datetime, str]] = {}
         self.last_loss: dict[tuple[str, str], tuple[datetime, str]] = {}
+        # Open (or about-to-fill) position side per symbol and engine. The 2026-12-02 audit of the 86 trades after
+        # the reset found the two failed-breakout research lanes opening the identical gold trade at the same
+        # second three times, and 10 overlapping same-symbol positions: one idea was risked twice.
+        self.exposure: dict[tuple[str, str], dict[str, str]] = {}
+        self._lock = threading.Lock()
 
     def opened(self, broker: str, symbol: str, now: datetime, who: str) -> None:
         self.last_entry[(broker, symbol)] = (now, who)
@@ -87,6 +93,26 @@ class SymbolGuard:
     def closed(self, broker: str, symbol: str, net_pnl: float, now: datetime | None, who: str) -> None:
         if net_pnl < 0 and now is not None:
             self.last_loss[(broker, symbol)] = (now, who)
+
+    def claim(self, broker: str, symbol: str, who: str, side: str) -> str | None:
+        """Reserve `side` on the symbol for engine `who`. Returns the engine that already holds the same side
+        (the claim is then refused), or None when the claim succeeded. Atomic across engine threads."""
+        with self._lock:
+            held = self.exposure.setdefault((broker, symbol), {})
+            for other, s in held.items():
+                if other != who and s == side:
+                    return other
+            held[who] = side
+            return None
+
+    def sync(self, broker: str, symbol: str, who: str, side: str | None) -> None:
+        """What engine `who` holds now (its open position or pending order), None when flat."""
+        with self._lock:
+            held = self.exposure.setdefault((broker, symbol), {})
+            if side is None:
+                held.pop(who, None)
+            else:
+                held[who] = side
 
 
 @dataclass
@@ -98,6 +124,7 @@ class RiskEngine:
     mode: str = "virtual"                 # virtual | demo | real; the observation window gates demo/real only
     started_at: datetime | None = None    # set by start(); None = no observation window tracked
     shared: SymbolGuard | None = None     # symbol-level spacing across engines (set by the runtime)
+    shared_spacing: bool = True           # False: only the shared exposure check applies (research lanes)
     owner_tag: str = ""                   # which engine this is, for the shared guard's reasons
 
     @classmethod
@@ -275,7 +302,7 @@ class RiskEngine:
         if (s.last_entry_time is not None and
                 now < s.last_entry_time + timedelta(minutes=cfg.min_minutes_between_entries)):
             r.append(f"entries less than {cfg.min_minutes_between_entries:g} min apart")
-        if self.shared is not None:
+        if self.shared is not None and self.shared_spacing:
             sym = (self.spec.broker, self.spec.symbol)
             le, ll = self.shared.last_entry.get(sym), self.shared.last_loss.get(sym)
             if le and le[1] != self.owner_tag and now < le[0] + timedelta(minutes=cfg.min_minutes_between_entries):

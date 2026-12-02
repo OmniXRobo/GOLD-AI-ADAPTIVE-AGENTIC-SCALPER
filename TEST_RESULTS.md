@@ -1,5 +1,12 @@
 # Test results
 
+## 2026-12-02 (session 9, cloud container)
+- `python -m pytest -q`: 351 passed, 1 skipped, 2 failed in tests/test_runtime.py (`test_virtual_engine_warms_up_from_stored_ticks`
+  fails the same way with and without this change in this container; `test_runtime_with_fake_mt5` passes when the
+  file is run alone). New: tests/test_performance_guard.py (9): guard benches a losing strategy only with enough
+  trades since the reset, caches/invalidates, model-approved entries pass; no doubled same-direction exposure across
+  engines; order comments ≤ 24 plain characters.
+
 ## 2026-11-30 (session 8, VPS)
 - `python -m pytest -q`: 344 passed, 1 skipped (after updating one test that rebuilds the strategy-version hash by
   hand). New: reset-virtual (4), storage manager (4), adaptive review (5), exploration guard + symbol guard (6),

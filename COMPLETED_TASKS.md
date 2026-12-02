@@ -1,5 +1,11 @@
 # Completed tasks
 
+## Session 9 — 2026-12-02 (virtual results after the reset)
+- T-VIRTUAL-AUDIT-1202: docs/audit/VIRTUAL_AUDIT_2026-12-02.md (86 trades since the reset).
+- T-PERFORMANCE-GUARD: gold_ai/agents/performance_guard.py, wired into TradingLoop for all engines and lanes.
+- T-SYMBOL-EXPOSURE: SymbolGuard.claim/sync, research lanes share the exposure check.
+- T-ORDER-COMMENT: execution.order_comment (≤ 24 chars) for demo/real orders.
+
 ## Session 8 — 2026-11-30 (master audit / repair spec)
 - T-MASTER-AUDIT-1130: verified loss figures on all 1,586 virtual trades; docs/audit/ROOT_CAUSE_2026-11-30.md.
 - Fixed: trade-context news agent (`NewsAgent.events` is a property; every call raised TypeError since 7 Nov);

@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-30",
+  "updated": "2026-12-02",
   "real_money_execution": "DISABLED",
   "tasks": [
     {
@@ -707,6 +707,31 @@
       "status": "blocked",
       "priority": 2,
       "notes": "Owner/broker setting. No demo fill has ever happened."
+    },
+    {
+      "id": "T-VIRTUAL-AUDIT-1202",
+      "title": "Audit of the 86 virtual trades since the 2026-11-30 reset",
+      "status": "done"
+    },
+    {
+      "id": "T-PERFORMANCE-GUARD",
+      "title": "Bench exploration entries of a strategy whose own results are clearly negative",
+      "status": "done"
+    },
+    {
+      "id": "T-SYMBOL-EXPOSURE",
+      "title": "No doubled same-direction exposure per symbol across engines and research lanes",
+      "status": "done"
+    },
+    {
+      "id": "T-ORDER-COMMENT",
+      "title": "Short MT5 order comments (research demo copies were refused)",
+      "status": "done"
+    },
+    {
+      "id": "T-FORWARD-CHECK-1205",
+      "title": "Re-audit virtual trades ~3 days after the 2026-12-02 deploy; compare with VIRTUAL_AUDIT_2026-12-02",
+      "status": "pending"
     }
   ]
 }

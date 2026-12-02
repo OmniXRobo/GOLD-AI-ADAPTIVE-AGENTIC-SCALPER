@@ -115,7 +115,7 @@ class DemoMirror:
                "type": c("ORDER_TYPE_SELL") if is_buy else c("ORDER_TYPE_BUY"), "position": ticket,
                "price": (t.bid if is_buy else t.ask) if t is not None else pos.get("price_current", 0.0),
                "deviation": int(self.adapter.deviation) * 3, "magic": self.magic,
-               "comment": f"goldai close {reason.value}"[:31], "type_time": c("ORDER_TIME_GTC"),
+               "comment": f"goldai close {reason.value}"[:24], "type_time": c("ORDER_TIME_GTC"),
                "type_filling": filling if filling is not None else c("ORDER_FILLING_IOC")}
         resp = _obj_to_dict(mt5.order_send(req))
         ok = resp.get("retcode") in (c("TRADE_RETCODE_DONE"), c("TRADE_RETCODE_DONE_PARTIAL"))
