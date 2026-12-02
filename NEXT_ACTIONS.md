@@ -1,5 +1,15 @@
 # Next actions
 
+AE. (VPS thread) After the 2026-12-02 change: `git fetch`, check out claude/project-thread-11y0gz, run tests,
+    restart GoldAI-Equiti. Check the log for `performance guard: strat-56b6c2896e benched` and that no two engines
+    hold the same direction on one symbol. Re-run the audit after ~3 days (`audit-trades --since 2026-12-02...`).
+
+AC. (Owner) Approve the 2026-11-30 deletion inventory by item number. Then (VPS thread) in one window: stop GoldAI-Equiti,
+    `git pull`, `reset-virtual --items <approved> --approved-by "..."`, approved C/D file cleanup, `VACUUM`,
+    `cd dashboard && npm ci && npm run build`, start the service, set `storage_auto_cleanup: true` if the retention
+    policy was approved, report disk before/after and confirm the first adaptive review ran.
+AD. (Owner) Ask Equiti to enable AutoTrading on demo 417770 (retcode 10026 on every order).
+
 AB. (VPS thread) After the write-contention PR is merged: `git pull`, stop GoldAI-Equiti and leftover python, start it,
     confirm every symbol's newest tick advances within ~15 minutes, and that the -wal file shrinks within the hour.
 

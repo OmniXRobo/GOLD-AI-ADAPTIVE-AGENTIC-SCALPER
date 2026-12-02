@@ -1,7 +1,21 @@
 # Test results
 
+## 2026-12-02 (session 9, cloud container)
+- `python -m pytest -q`: 351 passed, 1 skipped, 2 failed in tests/test_runtime.py (`test_virtual_engine_warms_up_from_stored_ticks`
+  fails the same way with and without this change in this container; `test_runtime_with_fake_mt5` passes when the
+  file is run alone). New: tests/test_performance_guard.py (9): guard benches a losing strategy only with enough
+  trades since the reset, caches/invalidates, model-approved entries pass; no doubled same-direction exposure across
+  engines; order comments ≤ 24 plain characters.
+
+## 2026-11-30 (session 8, VPS)
+- `python -m pytest -q`: 344 passed, 1 skipped (after updating one test that rebuilds the strategy-version hash by
+  hand). New: reset-virtual (4), storage manager (4), adaptive review (5), exploration guard + symbol guard (6),
+  API adaptive/storage endpoints (1), real NewsAgent in trade context, binomial tail at 1,586 trades.
+- Dashboard: `npx tsc --noEmit` clean; `vite build` to a temp folder succeeds (live dist not rebuilt yet).
+
 ## 2026-11-24 (session 7)
 - `python -m pytest -q`: 306 passed, 1 skipped (3 new: pinned MT5 account at startup, refuse to start on another account, collector jumps a long history gap).
+- After tick archive: 309 passed, 1 skipped (3 new in tests/test_tick_archive.py).
 
 ## 2026-11-07 — session 6e (cloud container, empty-slice confirmation)
 - `python -m pytest -q` → 296 passed, 1 skipped, 1 failed: `test_virtual_engine_warms_up_from_stored_ticks`
@@ -252,3 +266,4 @@
 ## Performance results
 See session 2 above for the first runs on real Equiti ticks (no edge shown; sample too small). Session 1 runs used synthetic data only.
 walk-forward or virtual result exists yet, and none is claimed.
+- 2026-11-25 demo mirror + cost filter: 315 passed, 1 skipped (tests/test_demo_mirror.py new).

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
@@ -30,7 +31,8 @@ def measurement_risk(cfg: RiskConfig) -> RiskConfig:
     otherwise, keep the full rules.
     """
     return cfg.model_copy(update={"max_drawdown_pct": 1e9, "max_daily_loss_pct": 1e9, "max_weekly_loss_pct": 1e9,
-                                  "max_consecutive_losses": 10**9, "reentry_after_loss_minutes": 0.0})
+                                  "max_consecutive_losses": 10**9, "reentry_after_loss_minutes": 0.0,
+                                  "widen_stop_for_cost": False})   # research measures setups' own stops
 
 
 @dataclass(frozen=True)
@@ -71,6 +73,48 @@ class RiskState:
     reconciled: bool = True                               # false after a disconnect/restart until reconciled
 
 
+class SymbolGuard:
+    """Shared between the engines that trade one account's symbols (e.g. scalp and swing on XAUUSD), so the entry
+    spacing and the re-entry pause after a loss hold per symbol, not only per engine. The 2026-11-30 audit found
+    137 entries within 60 s of an exit on the same symbol because each engine only knew its own trades."""
+
+    def __init__(self):
+        self.last_entry: dict[tuple[str, str], tuple[datetime, str]] = {}
+        self.last_loss: dict[tuple[str, str], tuple[datetime, str]] = {}
+        # Open (or about-to-fill) position side per symbol and engine. The 2026-12-02 audit of the 86 trades after
+        # the reset found the two failed-breakout research lanes opening the identical gold trade at the same
+        # second three times, and 10 overlapping same-symbol positions: one idea was risked twice.
+        self.exposure: dict[tuple[str, str], dict[str, str]] = {}
+        self._lock = threading.Lock()
+
+    def opened(self, broker: str, symbol: str, now: datetime, who: str) -> None:
+        self.last_entry[(broker, symbol)] = (now, who)
+
+    def closed(self, broker: str, symbol: str, net_pnl: float, now: datetime | None, who: str) -> None:
+        if net_pnl < 0 and now is not None:
+            self.last_loss[(broker, symbol)] = (now, who)
+
+    def claim(self, broker: str, symbol: str, who: str, side: str) -> str | None:
+        """Reserve `side` on the symbol for engine `who`. Returns the engine that already holds the same side
+        (the claim is then refused), or None when the claim succeeded. Atomic across engine threads."""
+        with self._lock:
+            held = self.exposure.setdefault((broker, symbol), {})
+            for other, s in held.items():
+                if other != who and s == side:
+                    return other
+            held[who] = side
+            return None
+
+    def sync(self, broker: str, symbol: str, who: str, side: str | None) -> None:
+        """What engine `who` holds now (its open position or pending order), None when flat."""
+        with self._lock:
+            held = self.exposure.setdefault((broker, symbol), {})
+            if side is None:
+                held.pop(who, None)
+            else:
+                held[who] = side
+
+
 @dataclass
 class RiskEngine:
     cfg: RiskConfig
@@ -79,6 +123,9 @@ class RiskEngine:
     news: list[NewsEvent] = field(default_factory=list)
     mode: str = "virtual"                 # virtual | demo | real; the observation window gates demo/real only
     started_at: datetime | None = None    # set by start(); None = no observation window tracked
+    shared: SymbolGuard | None = None     # symbol-level spacing across engines (set by the runtime)
+    shared_spacing: bool = True           # False: only the shared exposure check applies (research lanes)
+    owner_tag: str = ""                   # which engine this is, for the shared guard's reasons
 
     @classmethod
     def create(cls, cfg: RiskConfig, spec: SymbolSpec, equity: float) -> "RiskEngine":
@@ -115,6 +162,8 @@ class RiskEngine:
         s = self.state
         s.trades_today += 1
         s.last_entry_time = now
+        if self.shared is not None:
+            self.shared.opened(self.spec.broker, self.spec.symbol, now, self.owner_tag)
         if proposal is not None:
             s.recent_keys = {k: t for k, t in s.recent_keys.items()
                              if (now - t).total_seconds() <= self.cfg.duplicate_window_seconds}
@@ -123,6 +172,8 @@ class RiskEngine:
     def on_trade_closed(self, net_pnl: float, now: datetime | None = None) -> None:
         s = self.state
         s.realized_today += net_pnl
+        if self.shared is not None:
+            self.shared.closed(self.spec.broker, self.spec.symbol, net_pnl, now, self.owner_tag)
         if net_pnl < 0:
             s.consecutive_losses += 1
             s.last_loss_time = now
@@ -196,7 +247,7 @@ class RiskEngine:
 
     def evaluate(self, p: TradeProposal, tick: Tick, equity: float, open_positions: int,
                  now: datetime | None = None, *, market: dict | None = None, latency_ms: float | None = None,
-                 free_margin: float | None = None) -> RiskVerdict:
+                 free_margin: float | None = None, est_cost: float | None = None) -> RiskVerdict:
         """`market` may carry measured inputs (vol_ratio, spread_z) from the market agent; checks that need
         a measurement only apply when it is supplied."""
         now = now or tick.time
@@ -251,6 +302,15 @@ class RiskEngine:
         if (s.last_entry_time is not None and
                 now < s.last_entry_time + timedelta(minutes=cfg.min_minutes_between_entries)):
             r.append(f"entries less than {cfg.min_minutes_between_entries:g} min apart")
+        if self.shared is not None and self.shared_spacing:
+            sym = (self.spec.broker, self.spec.symbol)
+            le, ll = self.shared.last_entry.get(sym), self.shared.last_loss.get(sym)
+            if le and le[1] != self.owner_tag and now < le[0] + timedelta(minutes=cfg.min_minutes_between_entries):
+                r.append(f"{self.spec.symbol} entered by {le[1] or 'another engine'} less than "
+                         f"{cfg.min_minutes_between_entries:g} min ago")
+            if ll and ll[1] != self.owner_tag and now < ll[0] + timedelta(minutes=cfg.reentry_after_loss_minutes):
+                r.append(f"{self.spec.symbol} lost on {ll[1] or 'another engine'} less than "
+                         f"{cfg.reentry_after_loss_minutes:g} min ago")
         seen = s.recent_keys.get(self._key(p))
         if seen is not None and (now - seen).total_seconds() <= cfg.duplicate_window_seconds:
             r.append("duplicate proposal")
@@ -266,6 +326,11 @@ class RiskEngine:
             r.append(f"confidence {p.confidence:.2f} < {cfg.min_confidence}")
         if p.ev_after_cost_r is not None and not exploring and p.ev_after_cost_r < cfg.min_ev_after_cost_r:
             r.append(f"expected value after costs {p.ev_after_cost_r:.2f}R < {cfg.min_ev_after_cost_r}R")
+        if est_cost is not None and cfg.max_cost_to_risk_pct is not None and p.lots > 0:
+            risk_money = abs(p.entry - p.stop_loss) * self.spec.money_per_price_unit(p.lots)
+            if risk_money > 0 and est_cost / risk_money * 100 > cfg.max_cost_to_risk_pct:
+                r.append(f"cost {est_cost / risk_money * 100:.0f}% of risk > {cfg.max_cost_to_risk_pct:g}% "
+                         "(stop too tight for the spread)")
         min_d = self.spec.min_stop_distance
         if abs(p.entry - p.stop_loss) < min_d or abs(p.take_profit - p.entry) < min_d:
             r.append("SL/TP inside broker stop level")

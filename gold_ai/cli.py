@@ -98,7 +98,7 @@ def _research(a, settings, store: MemoryStore) -> int:
     (dest / f"research-{a.symbol}-{stamp}.json").write_text(json.dumps(out, indent=2, default=str), encoding="utf-8")
     store.audit("cli", "research", {"broker": a.broker, "symbol": a.symbol, "ticks": rep.ticks,
                                     "verdicts": {s.setup: s.verdict for s in rep.setups}})
-    print(md)
+    print(md.encode("ascii", "replace").decode())
     print(f"report written to {dest}")
     return 0
 
@@ -128,7 +128,7 @@ def _regime_eval(a, settings, store: MemoryStore) -> int:
     (dest / f"regime-{a.symbol}-{stamp}.json").write_text(json.dumps(rep, indent=2, default=str), encoding="utf-8")
     store.audit("cli", "regime_eval", {"broker": a.broker, "symbol": a.symbol, "bars": rep["bars"],
                                        "verdict": rep["verdict"]})
-    print(md)
+    print(md.encode("ascii", "replace").decode())
     print(f"report written to {dest}")
     return 0
 
@@ -162,7 +162,7 @@ def _audit_trades(a, settings, store: MemoryStore) -> int:
     (dest / f"{base}.md").write_text(md, encoding="utf-8")
     (dest / f"{base}.json").write_text(json.dumps(json_safe(rep), indent=2, default=str), encoding="utf-8")
     store.audit("cli", "audit_trades", {"domain": domain.value, "filters": filters, "trades": rep["closed_trades"]})
-    print(md)
+    print(md.encode("ascii", "replace").decode())
     print(f"report written to {dest}")
     return 0
 
@@ -249,6 +249,28 @@ def main(argv: list[str] | None = None) -> int:
     bk.add_argument("--owner", default="owner")
     bk.add_argument("--dest", default=None)
 
+    ar = sub.add_parser("archive-ticks", help="move ticks older than N days from the database to compressed "
+                                              "daily files (<data_dir>/tick_archive); research still reads them")
+    ar.add_argument("--older-than-days", type=int, default=None,
+                    help="default: config tick_retention_days")
+
+    rv = sub.add_parser("reset-virtual", help="owner-approved fresh start: archive then delete inventory items "
+                                              "A1..A8 (docs/audit/STORAGE_AUDIT_2026-11-30.md); service must be stopped")
+    rv.add_argument("--items", required=True, help="comma-separated inventory ids, e.g. A1,A2,A3")
+    rv.add_argument("--approved-by", default=None, help="who approved and where (required unless --dry-run)")
+    rv.add_argument("--keep-brokers", default="equiti", help="brokers whose ticks are kept (A8 removes others)")
+    rv.add_argument("--service-port", type=int, default=8001, help="refuse to run while this port answers")
+    rv.add_argument("--dry-run", action="store_true")
+
+    cp = sub.add_parser("compact-db", help="SQLite: write a compact copy (VACUUM INTO), verify it, replace the "
+                                           "original; service must be stopped")
+    cp.add_argument("--service-port", type=int, default=8001)
+
+    ul = sub.add_parser("unlock-strategy", help="owner only: close a strategy safety lock (asks the owner password)")
+    ul.add_argument("--owner", default="Owner")
+    ul.add_argument("--target", default="family:adaptive-v1")
+    ul.add_argument("--reason", default="owner unlocked for demo-account trading")
+
     sv = sub.add_parser("serve")
     sv.add_argument("--host", default="127.0.0.1")
     sv.add_argument("--port", type=int, default=8000)
@@ -263,6 +285,64 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     settings = load_settings(a.config)
     store = MemoryStore(settings.database_url)
+    from .memory.tick_archive import TickArchive
+    store.tick_archive = TickArchive(settings.archive_dir())
+
+    if a.cmd == "archive-ticks":
+        from datetime import timedelta as _td
+        from .memory.tick_archive import archive_old_ticks
+        days = a.older_than_days or settings.tick_retention_days
+        if not days:
+            raise SystemExit("pass --older-than-days or set tick_retention_days in the config")
+        done = archive_old_ticks(store, store.tick_archive, datetime.now(timezone.utc) - _td(days=days))
+        store.audit("cli", "ticks_archived", {"older_than_days": days, **done})
+        print(json.dumps(done, indent=2))
+        return
+
+    if a.cmd == "compact-db":
+        import socket
+        from .memory.compact import compact
+        if not settings.database_url.startswith("sqlite:///"):
+            raise SystemExit("compact-db is for SQLite databases only")
+        with socket.socket() as sk:
+            sk.settimeout(1)
+            if sk.connect_ex(("127.0.0.1", a.service_port)) == 0:
+                raise SystemExit(f"the service still answers on port {a.service_port}; stop it first. Nothing changed")
+        store.engine.dispose()
+        rep = compact(settings.database_url.removeprefix("sqlite:///"))
+        print(json.dumps({k: v for k, v in rep.items() if k != "tables"}, indent=2))
+        return
+
+    if a.cmd == "reset-virtual":
+        import socket
+        from pathlib import Path
+        from .memory import reset as rs
+        items = [i.strip().upper() for i in a.items.split(",") if i.strip()]
+        p = rs.plan(store, items, keep_brokers={b.strip() for b in a.keep_brokers.split(",") if b.strip()})
+        print(json.dumps({"items": {i: rs.ITEMS[i] for i in p.items}, "counts": p.counts,
+                          "stale_symbols": p.stale_symbols, "foreign_brokers": p.foreign_brokers}, indent=2))
+        if a.dry_run:
+            return
+        if not a.approved_by:
+            raise SystemExit("--approved-by is required; nothing changed")
+        with socket.socket() as sk:
+            sk.settimeout(1)
+            if sk.connect_ex(("127.0.0.1", a.service_port)) == 0:
+                raise SystemExit(f"the service still answers on port {a.service_port}; stop it first. Nothing changed")
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        rep = rs.execute(store, p, Path(settings.data_dir).parent / "backups" / f"pre-reset-{stamp}.jsonl.gz",
+                         approved_by=a.approved_by, tick_archive=store.tick_archive)
+        print(json.dumps(rep, indent=2, default=str))
+        return
+
+    if a.cmd == "unlock-strategy":
+        from .strategies import investigation
+        u = AuthService(settings, store).authenticate(a.owner, getpass.getpass(f"Password for {a.owner}: "))
+        if u is None or u.role != "owner":
+            raise SystemExit("owner login failed; nothing changed")
+        r = investigation.close_investigation(store, a.target, u, a.reason)
+        print(f"{a.target}: {r['status']} by {r['closed_by']} at {r['closed_at']}")
+        return
 
     if a.cmd == "create-user":
         pw = getpass.getpass("Password (min 10 chars): ")

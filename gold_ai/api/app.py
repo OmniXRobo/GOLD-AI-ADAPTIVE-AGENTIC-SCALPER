@@ -114,6 +114,8 @@ class AppState:
         self.specs: dict[tuple[str, str], SymbolSpec] = {}
         self.connectors: dict[str, Any] = {}          # broker -> MT5ReadOnlyConnector
         self.collectors: dict[str, Any] = {}          # broker symbol -> TickCollector
+        self.demo_mirrors: dict[str, Any] = {}        # engine key -> DemoMirror (demo account execution)
+        self.performance_guard: Any = None            # agents.performance_guard.PerformanceGuard
         self.extras: dict[str, Callable[..., Any]] = {}  # optional providers: news, signals, maturity...
 
 
@@ -163,6 +165,24 @@ def create_app(state: AppState, dashboard_dir: str | Path | None = None) -> Fast
         return {"token": token, "role": u.role}
 
     # -- overview -------------------------------------------------------------
+    def demo_data() -> dict:
+        from ..demo_mirror import summarize_demo_log
+        entries = list(s.store.kv_get("demo_execution_log", []) or [])
+        today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+        mirrors = []
+        for m in s.demo_mirrors.values():
+            try:
+                mirrors.append(m.status())
+            except Exception as e:
+                mirrors.append({"engine": m.engine.key, "error": str(e)})
+        return {"enabled": s.settings.demo_execution_enabled, "lots": s.settings.demo_execution_lots,
+                "today": summarize_demo_log(entries, today), "all_time": summarize_demo_log(entries),
+                "mirrors": mirrors, "recent": entries[-20:]}
+
+    @app.get("/api/demo")
+    def demo(u: User = Depends(current_user)):
+        return json_safe_any(demo_data())
+
     def overview_data() -> dict:
         return {
             "memory_counts": {d.value: s.store.count_trades(d) for d in MemoryDomain},
@@ -171,6 +191,7 @@ def create_app(state: AppState, dashboard_dir: str | Path | None = None) -> Fast
             "emergency_stop": bool(s.store.kv_get("emergency_stop", False)),
             "virtual_engines": [e.status() for e in s.virtual_engines.values()],
             "research_lanes": [e.status() for e in s.research_lanes.values()],
+            "demo_execution": demo_data(),
             "latest_runs": [_run_summary(r) for r in s.store.list_runs()[:10]],
         }
 
@@ -458,6 +479,11 @@ def create_app(state: AppState, dashboard_dir: str | Path | None = None) -> Fast
             if body.active:
                 e.loop.risk.trigger_emergency_stop(body.reason or "manual")
                 e.emergency_close()
+                if getattr(e, "demo_mirror", None) is not None:
+                    try:
+                        e.demo_mirror.emergency_close()
+                    except Exception:
+                        pass
             else:
                 e.loop.risk.clear_emergency_stop()
         if body.active and "emergency_close_real" in s.extras:
@@ -515,6 +541,51 @@ def create_app(state: AppState, dashboard_dir: str | Path | None = None) -> Fast
                 return extra(name, broker=broker) if broker else extra(name)
             return handler
         app.get(path)(make())
+
+    # -- adaptive AI review (agents/adaptive_review.py) -----------------------------------
+    def _review():
+        r = s.extras.get("adaptive_review")
+        if r is None:
+            raise HTTPException(503, "adaptive review not running (live service only)")
+        return r
+
+    @app.get("/api/adaptive")
+    def adaptive_status(u: User = Depends(current_user)):
+        st = _review().status()
+        st["champions"] = s.store.kv_get("strategy_champion", {}) or {}
+        return json_safe_any(st)
+
+    @app.get("/api/adaptive/cycles/{cycle_id}")
+    def adaptive_cycle(cycle_id: str, u: User = Depends(current_user)):
+        for c in _review().history():
+            if c.get("id") == cycle_id:
+                return json_safe_any(c)
+        raise HTTPException(404, "no such review cycle")
+
+    @app.post("/api/adaptive/run")
+    def adaptive_run(u: User = Depends(need(Permission.ADMIN))):
+        c = _review().run(f"manual:{u.username}")
+        return json_safe_any({"id": c["id"], "summary": c["summary"]})
+
+    @app.post("/api/adaptive/pause")
+    def adaptive_pause(u: User = Depends(need(Permission.ADMIN))):
+        _review().set_paused(True, u.username)
+        return {"paused": True}
+
+    @app.post("/api/adaptive/resume")
+    def adaptive_resume(u: User = Depends(need(Permission.ADMIN))):
+        _review().set_paused(False, u.username)
+        return {"paused": False}
+
+    # -- storage manager (gold_ai/storage_manager.py) ---------------------------------
+    @app.get("/api/storage")
+    def storage_status(u: User = Depends(current_user)):
+        return json_safe_any(extra("storage_status"))
+
+    @app.post("/api/storage/cleanup")
+    def storage_cleanup(u: User = Depends(need(Permission.ADMIN))):
+        s.store.audit(u.username, "storage_cleanup_requested", {})
+        return json_safe_any(extra("storage_cleanup", f"manual by {u.username}"))
 
     @app.post("/api/signals/{signal_id}/action")
     def signal_action(signal_id: str, body: SignalAction, u: User = Depends(need(Permission.SIGNALS))):

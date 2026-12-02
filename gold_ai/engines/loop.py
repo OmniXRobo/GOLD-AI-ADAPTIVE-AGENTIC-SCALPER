@@ -15,6 +15,8 @@ from typing import Callable, Iterable
 from ..agents.decision import TradingDecisionAgent
 from ..config import Settings
 from ..costs import CostModel
+import logging
+
 from ..domain import Decision, ExitReason, Side, SimTrade, SymbolSpec, Tick, TradeProposal
 from ..instruments import settings_for
 from ..market.features import MarketIntelligenceAgent
@@ -58,10 +60,15 @@ class TradingLoop:
         self.stats = LoopStats()
         self.on_decision = on_decision
         self.on_close = on_close
+        # Optional (proposal, opened virtual trade, fill tick) callback, e.g. the demo-account mirror.
+        self.on_fill: Callable[[TradeProposal, SimTrade, Tick], None] | None = None
         self.last_tick: Tick | None = None
         # Optional (tick, market state) -> dict stored as trade.context["context"] when an order is placed
         # (market/trade_context.py). Recorded for later measurement only; it never changes a decision.
         self.context_provider: Callable | None = None
+        # Optional agents.performance_guard.PerformanceGuard: stops exploration entries of a strategy whose own
+        # closed virtual trades show it is losing (model-approved entries still pass).
+        self.performance_guard = None
 
     def step(self, tick: Tick) -> list[SimTrade]:
         return self.process(tick, self.market.on_tick(tick))
@@ -82,13 +89,20 @@ class TradingLoop:
             prop, ctx = self.pending
             self.pending = None
             if tick.time <= prop.valid_until:
-                if self.sim.open(prop, tick, ctx) is not None:
+                opened = self.sim.open(prop, tick, ctx)
+                if opened is not None:
                     self.risk.on_trade_opened(tick.time, prop)
+                    if self.on_fill is not None:
+                        try:
+                            self.on_fill(prop, opened, tick)
+                        except Exception:
+                            log.exception("on_fill hook failed")
             else:
                 self.stats.expired_signals += 1
 
         for t in closed:
             self._after_close(t)
+        self._sync_exposure()
 
         # Rule agents decide once per closed bar of their trigger timeframe; the adaptive agent every n ticks.
         gate = getattr(self.agent, "decide_on_bar_close", None)
@@ -112,10 +126,19 @@ class TradingLoop:
         verdict_info: dict = {}
         if d.side != Side.WAIT and d.proposal is not None:
             self.stats.proposals += 1
+            self._widen_for_cost(d.proposal, tick)
             market = {"vol_ratio": state.features.get("vol_ratio"), "spread_z": state.features.get("spread_z")}
-            v = self.risk.evaluate(d.proposal, tick, self.equity, len(self.sim.positions), market=market)
+            v = self.risk.evaluate(d.proposal, tick, self.equity, len(self.sim.positions), market=market,
+                                   est_cost=self.costs.estimated_round_trip(d.proposal.lots, tick)
+                                   if d.proposal.lots > 0 else None)
             verdict_info = {"approved": v.approved, "reasons": v.reasons, "lots": v.lots,
                             "style": self.agent.params.style, "risk_rule_version": v.rule_version}
+            if v.approved:
+                block = self._entry_block(d.proposal)
+                if block:
+                    v.approved = False
+                    v.reasons = [block]
+                    verdict_info.update(approved=False, reasons=[block])
             if v.approved:
                 d.proposal.lots = v.lots
                 ctx = {"regime": state.regime, "features": dict(d.features), "confidence": d.confidence,
@@ -137,8 +160,68 @@ class TradingLoop:
         if self.on_decision:
             self.on_decision(d, verdict_info)
 
+    def _entry_block(self, p: TradeProposal) -> str | None:
+        """Checks after the risk veto that need state shared with other engines. Returns a refusal reason."""
+        guard = self.performance_guard
+        if guard is not None and "[EXPLORATION]" in p.explanation:
+            why = guard.benched(p.strategy_version)
+            if why:
+                return f"strategy {p.strategy_version} {why}; exploration entries stopped"
+        shared = getattr(self.risk, "shared", None)
+        if shared is not None and hasattr(shared, "claim"):
+            other = shared.claim(self.spec.broker, self.spec.symbol, self.risk.owner_tag, p.side.value)
+            if other is not None:
+                return f"{self.spec.symbol} {p.side.value} already open on {other or 'another engine'} (no doubled exposure)"
+        return None
+
+    def _sync_exposure(self) -> None:
+        shared = getattr(self.risk, "shared", None)
+        if shared is None or not hasattr(shared, "sync"):
+            return
+        side = None
+        if self.sim.positions:
+            side = self.sim.positions[0].trade.side.value
+        elif self.pending is not None:
+            side = self.pending[0].side.value
+        shared.sync(self.spec.broker, self.spec.symbol, self.risk.owner_tag, side)
+
+    def _widen_for_cost(self, p: TradeProposal, tick: Tick) -> None:
+        """Owner choice (2026-11-25): when costs would exceed `max_cost_to_risk_pct` of the risk, widen the stop
+        (and target, keeping the reward:risk ratio and trailing in proportion) until they fit, and size the lot
+        down so the money at risk stays within risk_per_trade_pct. Not widened beyond `cost_widen_max_factor`; such a proposal is
+        then refused by the risk engine's cost rule as before."""
+        cfg = self.risk.cfg
+        if cfg.max_cost_to_risk_pct is None or not cfg.widen_stop_for_cost or p.lots <= 0:
+            return
+        dist = abs(p.entry - p.stop_loss)
+        mpu = self.spec.money_per_price_unit(p.lots)
+        if dist <= 0 or mpu <= 0:
+            return
+        cost = self.costs.estimated_round_trip(p.lots, tick)
+        need = cost / (cfg.max_cost_to_risk_pct / 100.0 * 0.95) / mpu     # stop distance with 5% headroom
+        if need <= dist:
+            return
+        f = need / dist
+        if f > cfg.cost_widen_max_factor:
+            return
+        sgn = 1.0 if p.side == Side.BUY else -1.0
+        rr = p.risk_reward
+        p.stop_loss = p.entry - sgn * need
+        p.take_profit = p.entry + sgn * need * rr
+        if p.trailing_start is not None:
+            p.trailing_start *= f
+        if p.trailing_distance is not None:
+            p.trailing_distance *= f
+        lots = self.spec.round_volume(min(p.lots, self.risk.position_size(self.equity, p.entry, p.stop_loss)))
+        if lots > 0:
+            p.lots = lots
+        p.meta = {**p.meta, "stop_widened_for_cost": round(f, 2)}
+        p.explanation += f" [stop widened x{f:.2f} so costs stay under {cfg.max_cost_to_risk_pct:g}% of risk]"
+
     def _after_close(self, t: SimTrade) -> None:
         self.equity += t.net_pnl
+        if self.performance_guard is not None:
+            self.performance_guard.invalidate(t.strategy_version)
         self.risk.on_trade_closed(t.net_pnl, t.exit_time)
         self.risk.on_equity(self.equity, t.exit_time)
         if self.learn and "features" in t.context:

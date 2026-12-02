@@ -98,7 +98,8 @@ class TradeContextAgent:
         if self.news is None:
             return {}
         cur = currencies_of(symbol)
-        evs = [e for e in self.news.events() if e.impact == "high" and (e.currency or "").upper() in cur | {"ALL"}]
+        all_events = self.news.events() if callable(self.news.events) else self.news.events   # NewsAgent: property
+        evs = [e for e in all_events if e.impact == "high" and (e.currency or "").upper() in cur | {"ALL"}]
         now = tick.time
         nxt = min((e.time for e in evs if e.time > now), default=None)
         past = [e for e in evs if e.time <= now]

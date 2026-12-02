@@ -223,3 +223,11 @@ def test_virtual_engines_take_no_momentum_trades_by_default(settings, spec, stor
     assert not eng.agent.params.use_momentum
     settings.virtual_entry_rules = ["momentum", "rejection"]
     assert LiveVirtualEngine(settings, spec, Src(), store).agent.params.use_momentum
+
+
+def test_binomial_tail_handles_thousands_of_trades():
+    from gold_ai.research.trade_audit import _binom_sf_le
+    assert abs(_binom_sf_le(5, 10, 0.5) - 0.623046875) < 1e-9
+    p = _binom_sf_le(611, 1586, 0.548)           # crashed with OverflowError before
+    assert 0.0 <= p < 1e-6
+    assert _binom_sf_le(1586, 1586, 0.5) == 1.0

@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Iterable, Iterator
 
 from sqlalchemy import (JSON, Boolean, DateTime, Float, Index, Integer, String, Text, create_engine, event,
-                        func, insert, select, text)
+                        delete, func, insert, select, text)
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
 from ..domain import ExitReason, MemoryDomain, Side, SimTrade, Tick
@@ -80,8 +80,10 @@ TRADE_TABLES = {
 class TickRow(Base):
     __tablename__ = "ticks"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    broker: Mapped[str] = mapped_column(String(64), index=True)
-    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    # broker/symbol have no index of their own: ix_ticks_broker_symbol_time covers every lookup by them
+    # (the single-column ones were dropped on the VPS on 2026-11-24 to free ~3.5 GB).
+    broker: Mapped[str] = mapped_column(String(64))
+    symbol: Mapped[str] = mapped_column(String(32))
     time: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     bid: Mapped[float] = mapped_column(Float)
     ask: Mapped[float] = mapped_column(Float)
@@ -172,6 +174,27 @@ def _aware(dt: datetime | None) -> datetime | None:
     return dt
 
 
+def _retry_locked(fn):
+    """SQLite allows one writer; the busy timeout (30 s) can still run out while a long write (tick backfill,
+    archive delete, checkpoint) holds the lock. A closed trade, decision or state write must not be lost to that
+    (2026-11-25: a virtual trade close crashed its engine), so these single-row writes retry for up to ~2 more
+    minutes. Only for methods whose arguments can be replayed (no generators)."""
+    import functools
+    import time as _time
+    from sqlalchemy.exc import OperationalError
+
+    @functools.wraps(fn)
+    def wrapper(*a, **kw):
+        for attempt in range(8):
+            try:
+                return fn(*a, **kw)
+            except OperationalError as e:
+                if "locked" not in str(e) or attempt == 7:
+                    raise
+                _time.sleep(min(2 ** attempt, 30) * 0.5)
+    return wrapper
+
+
 class MemoryStore:
     def __init__(self, url: str):
         if url.startswith("sqlite:///") and not url.startswith("sqlite:///:memory:"):
@@ -196,8 +219,11 @@ class MemoryStore:
         for ix in TickRow.__table__.indexes:
             ix.create(self.engine, checkfirst=True)
         self.Session = sessionmaker(self.engine, expire_on_commit=False)
+        # Optional compressed archive of old ticks (memory/tick_archive.py); read transparently by load_ticks.
+        self.tick_archive = None
 
     # -- trades ------------------------------------------------------------------
+    @_retry_locked
     def save_trade(self, domain: MemoryDomain, t: SimTrade, run_id: str | None = None) -> None:
         if domain == MemoryDomain.REAL and t.is_estimated_fill:
             raise ValueError("real-trading memory accepts only actual broker fills")
@@ -313,8 +339,64 @@ class MemoryStore:
             q = q.where(TickRow.time < end)
         if source:
             q = q.where(TickRow.source == source)
+        archived: list[Tick] = []
+        if self.tick_archive is not None:
+            start = _aware(start) if start else None   # archive times are UTC-aware; callers may pass naive UTC
+            end = _aware(end) if end else None
+            first_db = self.first_db_tick_time(broker, symbol)
+            if first_db is None or start is None or start < first_db:
+                arch_end = end if first_db is None or (end is not None and end < first_db) else first_db
+                archived = self.tick_archive.read(broker, symbol, start, arch_end, source)
         with self.Session() as s:
-            return [Tick(_aware(r.time), r.bid, r.ask, r.volume) for r in s.scalars(q)]
+            return archived + [Tick(_aware(r.time), r.bid, r.ask, r.volume) for r in s.scalars(q)]
+
+    # -- tick archive helpers (memory/tick_archive.py) ----------------------------
+    def tick_pairs(self) -> list[tuple[str, str]]:
+        """Distinct (broker, symbol) pairs, found by stepping through ix_ticks_broker_symbol_time (a plain
+        DISTINCT scans all rows: minutes on tens of millions of ticks)."""
+        out: list[tuple[str, str]] = []
+        first = text("SELECT broker, symbol FROM ticks ORDER BY broker, symbol LIMIT 1")
+        # A row-value comparison lets SQLite seek in the composite index (an OR of two terms scans the table).
+        nxt = text("SELECT broker, symbol FROM ticks WHERE (broker, symbol) > (:b, :s) "
+                   "ORDER BY broker, symbol LIMIT 1")
+        with self.engine.connect() as c:
+            row = c.execute(first).first()
+            while row is not None:
+                b, sy = row
+                out.append((b, sy))
+                row = c.execute(nxt, {"b": b, "s": sy}).first()
+        return out
+
+    def first_db_tick_time(self, broker: str, symbol: str) -> datetime | None:
+        """First tick still in the database (archived days excluded)."""
+        with self.Session() as s:
+            t = s.scalar(select(func.min(TickRow.time)).where(TickRow.broker == broker, TickRow.symbol == symbol))
+        return _aware(t) if t else None
+
+    def load_tick_rows(self, broker: str, symbol: str, start: datetime, end: datetime) -> list[tuple[int, Tick, str]]:
+        q = (select(TickRow).where(TickRow.broker == broker, TickRow.symbol == symbol, TickRow.time >= start,
+                                   TickRow.time < end).order_by(TickRow.time))
+        with self.Session() as s:
+            return [(r.id, Tick(_aware(r.time), r.bid, r.ask, r.volume), r.source) for r in s.scalars(q)]
+
+    def delete_tick_ids(self, ids: list[int], batch: int = 5_000, retries: int = 20) -> int:
+        """Deletes ticks by id in short transactions (only used after they were archived and verified). The live
+        collectors keep writing meanwhile, so a "database is locked" answer is retried instead of giving up."""
+        import time as _time
+        from sqlalchemy.exc import OperationalError
+        n = 0
+        for i in range(0, len(ids), batch):
+            chunk = ids[i:i + batch]
+            for attempt in range(retries):
+                try:
+                    with self.Session.begin() as s:
+                        n += s.execute(delete(TickRow).where(TickRow.id.in_(chunk))).rowcount or 0
+                    break
+                except OperationalError as e:
+                    if "locked" not in str(e) or attempt == retries - 1:
+                        raise
+                    _time.sleep(2)
+        return n
 
     def iter_ticks(self, broker: str, symbol: str, start: datetime, end: datetime,
                    chunk: timedelta = timedelta(hours=6)) -> Iterator[Tick]:
@@ -336,12 +418,25 @@ class MemoryStore:
             q = q.where(TickRow.time < end)
         with self.Session() as s:
             a, z = s.execute(q).one()
-        return (_aware(a), _aware(z)) if a else None
+        a, z = (_aware(a), _aware(z)) if a else (None, None)
+        if self.tick_archive is not None:
+            start = _aware(start) if start else None
+            end = _aware(end) if end else None
+            arch = self.tick_archive.range(broker, symbol)
+            if arch and (start is None or arch[1] >= start) and (end is None or arch[0] < end):
+                lo = arch[0] if start is None else max(arch[0], start)
+                a = lo if a is None else min(a, lo)
+                hi = arch[1] if end is None else min(arch[1], end)
+                z = hi if z is None else max(z, hi)
+        return (a, z) if a else None
 
     def first_tick_time(self, broker: str, symbol: str) -> datetime | None:
-        with self.Session() as s:
-            t = s.scalar(select(func.min(TickRow.time)).where(TickRow.broker == broker, TickRow.symbol == symbol))
-        return _aware(t) if t else None
+        t = self.first_db_tick_time(broker, symbol)
+        if self.tick_archive is not None:
+            arch = self.tick_archive.range(broker, symbol)
+            if arch and (t is None or arch[0] < t):
+                return arch[0]
+        return t
 
     def trade_symbols(self, domain: MemoryDomain) -> list[str]:
         table = TRADE_TABLES[domain]
@@ -356,6 +451,7 @@ class MemoryStore:
                     for b, sy, src, c, a, z in s.execute(q)]
 
     # -- decisions, runs, models, audit, kv ----------------------------------------
+    @_retry_locked
     def save_decision(self, domain: MemoryDomain, broker: str, d, risk: dict | None = None) -> None:
         with self.Session.begin() as s:
             s.add(DecisionRow(domain=domain.value, time=d.time, broker=broker, side=d.side.value,
@@ -376,6 +472,7 @@ class MemoryStore:
         with self.Session() as s:
             return [{c.name: getattr(r, c.name) for c in RunRow.__table__.columns} for r in s.scalars(q)]
 
+    @_retry_locked
     def register_model(self, version: str, strategy_version: str, params: dict, state: dict,
                        parent: str | None = None, stage: str = "candidate", notes: str = "") -> bool:
         """Insert-only. Returns False if the version already exists (immutability)."""
@@ -407,6 +504,7 @@ class MemoryStore:
                      "stage": m.stage, "created_at": _aware(m.created_at), "notes": m.notes}
                     for m in s.scalars(select(ModelVersion).order_by(ModelVersion.created_at))]
 
+    @_retry_locked
     def audit(self, actor: str, action: str, detail: dict | None = None) -> None:
         with self.Session.begin() as s:
             s.add(AuditRow(time=_now(), actor=actor, action=action,
@@ -423,6 +521,7 @@ class MemoryStore:
             r = s.get(KVRow, key)
             return default if r is None else r.value.get("v")
 
+    @_retry_locked
     def kv_set(self, key: str, value) -> None:
         with self.Session.begin() as s:
             r = s.get(KVRow, key)

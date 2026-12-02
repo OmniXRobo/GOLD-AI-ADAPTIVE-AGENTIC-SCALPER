@@ -318,6 +318,11 @@ def build_runtime(settings: Settings, store: MemoryStore, *, use_mt5: bool = Fal
     heartbeats = HeartbeatRegistry()
     supervisor = Supervisor(store, heartbeats=heartbeats)
     engines: list = []
+    from .risk.engine import SymbolGuard
+    symbol_guard = SymbolGuard()   # entry spacing and loss pause per symbol across the scalp and swing engines
+    from .agents.performance_guard import PerformanceGuard
+    perf_guard = PerformanceGuard(store) if settings.performance_guard_enabled else None
+    state.performance_guard = perf_guard
     lanes: list = []
     collectors: dict[str, object] = {}
     if use_mt5:
@@ -363,6 +368,8 @@ def build_runtime(settings: Settings, store: MemoryStore, *, use_mt5: bool = Fal
                                            account=f"virtual-{acct.login}")
                 sfx = "" if style == "scalp" else f":{style}"
                 state.virtual_engines[f"{spec.broker}:{spec.symbol}{sfx}"] = engine
+                engine.loop.risk.shared, engine.loop.risk.owner_tag = symbol_guard, f"{style} engine"
+                engine.loop.performance_guard = perf_guard
                 engines.append(engine)
                 name = f"live_virtual{sfx}{tag}"
                 supervisor.register(name, _engine_worker(engine, heartbeats, name))
@@ -376,8 +383,15 @@ def build_runtime(settings: Settings, store: MemoryStore, *, use_mt5: bool = Fal
                         log.warning("research lane %s not started: %s", cfg, e)
                         continue
                     state.research_lanes[lane.key] = lane
+                    # Lanes share only the exposure check (no doubled same-direction position on the symbol);
+                    # their measurement risk keeps its own spacing rules.
+                    lane.loop.risk.shared, lane.loop.risk.shared_spacing = symbol_guard, False
+                    lane.loop.risk.owner_tag = f"research {lane.agent.params.setup} rr{lane.agent.params.risk_reward:g}"
+                    lane.loop.performance_guard = perf_guard
                     lanes.append(lane)
                     name = f"research_lane:{lane.agent.params.setup}{tag}"
+                    if name in supervisor.status():   # second lane of the same setup (different variant)
+                        name = f"research_lane:{lane.agent.params.setup}:rr{lane.agent.params.risk_reward:g}{tag}"
                     supervisor.register(name, _engine_worker(lane, heartbeats, name))
 
     svc = register_services(state, heartbeats=heartbeats, supervisor=supervisor)
@@ -386,6 +400,38 @@ def build_runtime(settings: Settings, store: MemoryStore, *, use_mt5: bool = Fal
         signals: SignalService = svc["signals"]
         healers = {e.key: (svc["healer"] if i == 0 else SelfHealingAgent(settings, e.spec, store))
                    for i, e in enumerate(engines)}
+        if settings.demo_execution_enabled:
+            from .demo_mirror import DemoMirror
+            from .instruments import canonical as _canon
+            wanted = {_canon(x) or x for x in settings.demo_execution_symbols}
+            for e in engines:
+                if (_canon(e.spec.symbol) or e.spec.symbol) in wanted and e.style in settings.demo_execution_styles:
+                    try:
+                        m = DemoMirror(e, state.connectors[e.spec.broker], state.auth, store, settings,
+                                       lots=settings.demo_execution_lots,
+                                       max_risk_per_trade_pct=settings.demo_execution_max_risk_pct,
+                                       include_exploration=settings.demo_execution_include_exploration)
+                        state.demo_mirrors[e.key] = m
+                        rep = m.adapter.reconcile()
+                        log.info("demo mirror on for %s (magic %s, %s lots); reconcile: %d matched, %d orphans",
+                                 e.key, m.magic, m.lots, len(rep.matched), len(rep.orphans))
+                    except Exception:
+                        log.exception("demo mirror for %s not started", e.key)
+            lane_keys = set(settings.demo_execution_lanes)
+            for ln in lanes:
+                p = ln.agent.params
+                if (f"{p.setup}:{float(p.risk_reward)}" in lane_keys
+                        and (_canon(ln.spec.symbol) or ln.spec.symbol) in wanted):
+                    try:
+                        m = DemoMirror(ln, state.connectors[ln.spec.broker], state.auth, store, settings,
+                                       lots=settings.demo_execution_lots,
+                                       max_risk_per_trade_pct=settings.demo_execution_max_risk_pct,
+                                       include_exploration=True)   # lanes label every entry exploration
+                        state.demo_mirrors[ln.key] = m
+                        log.info("demo mirror on for research lane %s (magic %s)", ln.key, m.magic)
+                    except Exception:
+                        log.exception("demo mirror for lane %s not started", ln.key)
+
         for engine in [*engines, *lanes]:   # lanes signal only while promoted to champion
             engine.signal_hook = (lambda p, tick, e=engine:
                                   signals.create(p, tick, e.spec.broker, e.spec.symbol,
@@ -394,6 +440,9 @@ def build_runtime(settings: Settings, store: MemoryStore, *, use_mt5: bool = Fal
         # Technical, news, intermarket and regime context recorded with every virtual and research trade.
         intermarket = IntermarketMonitor()
         context_agent = TradeContextAgent(news=news, intermarket=intermarket)
+        for lane in lanes:
+            if hasattr(lane.agent.setup, "set_events_provider"):
+                lane.agent.setup.set_events_provider(lambda: news.events)
         for engine in [*engines, *lanes]:
             engine.loop.context_provider = (lambda tick, st, e=engine: context_agent.snapshot(e.spec.symbol, tick, st))
 
@@ -404,10 +453,14 @@ def build_runtime(settings: Settings, store: MemoryStore, *, use_mt5: bool = Fal
         supervisor.register("intermarket", intermarket_sampler)
 
         def news_sync(stop: threading.Event) -> None:
+            # Released figures are kept for 14 days in kv (the MT5 export only covers yesterday onwards), so the
+            # Fundamental tab and the news agent still see last week's releases after a restart.
+            news.restore_released(store.kv_get("news_released_events", []) or [])
             while True:   # refresh at start, then every 5 minutes
                 now = datetime.now(timezone.utc)
                 try:
                     n = news.refresh(now - timedelta(days=1), now + timedelta(days=7))
+                    store.kv_set("news_released_events", news.released_records(now - timedelta(days=14)))
                     for e in [*engines, *lanes]:
                         news.sync_risk_engine(e.loop.risk)
                     log.info("news refresh: %d events loaded, %d upcoming high-impact in 24 h", n,
@@ -421,7 +474,11 @@ def build_runtime(settings: Settings, store: MemoryStore, *, use_mt5: bool = Fal
         def self_healing(stop: threading.Event) -> None:
             # First check an hour after start (feed settled), then every 10 min whether the 24 h interval is due.
             delay = 3600
+            from .storage_manager import nonessential_suspended
             while not stop.wait(delay):
+                if nonessential_suspended(store):           # disk >= 95 %: backtests wait
+                    delay = 600
+                    continue
                 for e in engines:
                     try:
                         scheduled_self_healing(e, healers[e.key], store,
@@ -431,10 +488,47 @@ def build_runtime(settings: Settings, store: MemoryStore, *, use_mt5: bool = Fal
                 delay = 600
         supervisor.register("self_healing", self_healing)
 
+        from .agents import strategy_selector as _selector
+        from .agents.adaptive_review import AdaptiveReview
+
+        def _heal_version(version: str) -> dict:
+            done = []
+            for e in engines:
+                if e.agent.params.version() == version:
+                    r = scheduled_self_healing(e, healers[e.key], store, interval=timedelta(0),
+                                               error_counters={"collector": collectors[e.spec.symbol].errors})
+                    done.append({"engine": e.key, "cycle": (r or {}).get("id") if isinstance(r, dict) else None})
+            return {"engines": done} if done else {"note": "no running engine uses this version"}
+
+        review = AdaptiveReview(
+            store, request_healing=_heal_version,
+            scoreboard=lambda: _selector.scoreboard(store, state.research_lanes.values(),
+                                                    _selector.PromotionCriteria(**settings.promotion_criteria)))
+        state.extras["adaptive_review"] = review
+
+        def adaptive_review_worker(stop: threading.Event) -> None:
+            # Checks every 10 min (first after 30 min) whether the 48 h review is due; skips while paused or
+            # while disk usage has paused non-essential work.
+            from .storage_manager import nonessential_suspended
+            delay = 1800
+            while not stop.wait(delay):
+                delay = 600
+                try:
+                    if review.due() and not nonessential_suspended(store):
+                        c = review.run("scheduler")
+                        log.info("adaptive review %s: %s", c["id"], c["summary"]["headline"])
+                except Exception:
+                    log.exception("adaptive review failed")
+        supervisor.register("adaptive_review", adaptive_review_worker)
+
         def trade_learning(stop: threading.Event) -> None:
             # Re-reads every engine's closed virtual trades once a day (first check 2 h after start).
+            from .storage_manager import nonessential_suspended
             learner, delay = TradeHistoryLearner(store), 7200
             while not stop.wait(delay):
+                if nonessential_suspended(store):
+                    delay = 600
+                    continue
                 for e in engines:
                     try:
                         scheduled_trade_learning(e, learner, store)
@@ -456,5 +550,49 @@ def build_runtime(settings: Settings, store: MemoryStore, *, use_mt5: bool = Fal
                 except Exception:
                     log.exception("database checkpoint failed")
         supervisor.register("db_maintenance", db_maintenance)
+
+        if settings.storage_manager_enabled:
+            from .storage_manager import StorageManager, StoragePolicy
+            storage = StorageManager(store, settings.database_url, settings.data_dir, "logs", StoragePolicy(
+                log_retention_days=settings.log_retention_days, temp_retention_hours=settings.temp_retention_hours,
+                analysis_retention_days=settings.analysis_retention_days,
+                extra_log_dirs=list(settings.storage_extra_log_dirs)), auto_cleanup=settings.storage_auto_cleanup)
+            state.extras["storage_status"] = storage.status
+            state.extras["storage_cleanup"] = storage.cleanup
+
+            def storage_watch(stop: threading.Event) -> None:
+                # Disk check every 10 minutes (first after 2 min); a daily safe cleanup regardless of the level.
+                delay, last_daily = 120, None
+                while not stop.wait(delay):
+                    try:
+                        storage.check()
+                        today = datetime.now(timezone.utc).date()
+                        if last_daily != today:
+                            if last_daily is not None and settings.storage_auto_cleanup:
+                                storage.cleanup("daily retention")
+                            last_daily = today
+                    except Exception:
+                        log.exception("storage check failed")
+                    delay = 600
+            supervisor.register("storage_manager", storage_watch)
+
+        if settings.tick_retention_days and store.tick_archive is not None:
+            from .memory.tick_archive import archive_old_ticks
+
+            def tick_retention(stop: threading.Event) -> None:
+                # Once a day (first run 15 min after start): move ticks older than the retention window to the
+                # compressed archive. Each day's file is verified before its rows are deleted.
+                delay = 900
+                while not stop.wait(delay):
+                    try:
+                        cutoff = datetime.now(timezone.utc) - timedelta(days=settings.tick_retention_days)
+                        done = archive_old_ticks(store, store.tick_archive, cutoff, stop=stop)
+                        if done:
+                            log.info("tick retention: archived %s", done)
+                            store.audit("runtime", "ticks_archived", {"before": cutoff.isoformat(), **done})
+                    except Exception:
+                        log.exception("tick retention failed")
+                    delay = 86400
+            supervisor.register("tick_retention", tick_retention)
     app = create_app(state, dashboard_dir)
     return app, supervisor

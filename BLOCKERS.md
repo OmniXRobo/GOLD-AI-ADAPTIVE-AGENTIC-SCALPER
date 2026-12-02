@@ -11,3 +11,5 @@
 | Packages, copy trading, oil signals, profit lock, community links | Owner decision (and a payment provider / broker programme where relevant) | Not built; the UI shows only the app's own data |
 | Account size and risk tolerance | Owner to state them | Live risk settings are not proposed; all risk values are illustrative and real trading stays disabled |
 | Licensed headline feed / X API | Owner decision on provider and budget (docs/AGENTIC_REDESIGN.md §2) | Stage 3 uses free official sources and the MT5 calendar only |
+| Cleanup approval (2026-11-30) | Owner approves items of docs/audit/STORAGE_AUDIT_2026-11-30.md by number | Disk stays at 94 %; fresh virtual cycle cannot start |
+| Equiti demo AutoTrading | Enable algo trading for demo 417770 (broker/account setting) | Every demo order is rejected (retcode 10026); no demo validation possible |

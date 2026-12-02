@@ -1,5 +1,23 @@
 # Completed tasks
 
+## Session 9 — 2026-12-02 (virtual results after the reset)
+- T-VIRTUAL-AUDIT-1202: docs/audit/VIRTUAL_AUDIT_2026-12-02.md (86 trades since the reset).
+- T-PERFORMANCE-GUARD: gold_ai/agents/performance_guard.py, wired into TradingLoop for all engines and lanes.
+- T-SYMBOL-EXPOSURE: SymbolGuard.claim/sync, research lanes share the exposure check.
+- T-ORDER-COMMENT: execution.order_comment (≤ 24 chars) for demo/real orders.
+
+## Session 8 — 2026-11-30 (master audit / repair spec)
+- T-MASTER-AUDIT-1130: verified loss figures on all 1,586 virtual trades; docs/audit/ROOT_CAUSE_2026-11-30.md.
+- Fixed: trade-context news agent (`NewsAgent.events` is a property; every call raised TypeError since 7 Nov);
+  `audit-trades` float overflow on 1,500+ trades.
+- T-STORAGE-AUDIT-1130: docs/audit/STORAGE_AUDIT_2026-11-30.md (inventory, nothing deleted).
+- T-RESET-VIRTUAL: `reset-virtual` CLI (gold_ai/memory/reset.py), `archive_old_ticks(pairs=...)`.
+- T-STORAGE-MANAGER: gold_ai/storage_manager.py, `/api/storage`, `/api/storage/cleanup`, docs/STORAGE.md.
+- T-EXPLORATION-GUARD: StrategyParams `explore_when_mature=False`, `max_exploration_cost_r=0.15`.
+- T-ADAPTIVE-REVIEW-48H: gold_ai/agents/adaptive_review.py, `/api/adaptive*`, dashboard page Adaptive AI,
+  docs/ADAPTIVE_REVIEW.md.
+- T-CROSS-ENGINE-COOLDOWN: `risk.engine.SymbolGuard` shared by scalp and swing engines per symbol.
+
 ## Session 6 — 2026-11-05 (MT5 reconnect)
 - `MT5ReadOnlyConnector`: reconnects after MetaTrader5 IPC errors (-10001..-10005), shared by all workers, with
   backoff; `link_status()`. `TickCollector`: throttled error logging, `status()`. `GET /api/feed/status`.

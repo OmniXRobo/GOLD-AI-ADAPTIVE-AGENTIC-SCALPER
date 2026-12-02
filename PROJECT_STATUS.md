@@ -1,4 +1,34 @@
-# Project status — 2026-10-26 (session 4, root-cause audit)
+# Project status — 2026-11-30 (session 8, master audit / repair spec)
+
+## Session 9 (virtual results after the reset, 2026-12-02, branch claude/project-thread-11y0gz)
+- Owner: results improved after the reset but asked for more. Audit of the 86 virtual trades since the reset
+  (docs/audit/VIRTUAL_AUDIT_2026-12-02.md): net +16.58 virtual, −0.08 R/trade. Scalp engine (S/R rejection) −497.32,
+  −0.40 R on 43 trades; swing +128.91; research setups +384.98. Two failed-breakout lanes opened identical trades;
+  demo copies of research trades refused for an over-long order comment.
+- Fixed: performance guard benches a strategy's exploration entries once its own results are clearly negative
+  (≥ 30 trades); no doubled same-direction exposure per symbol across engines and research lanes; short order
+  comments. Real-money trading stays disabled; demo AutoTrading at Equiti is still off (retcode 10026).
+
+## Session 8 (master audit and repair spec, 2026-11-30, branch claude/project-thread-yiqmx6)
+- Owner sent a large audit/repair/upgrade spec and reported "70–80 % of virtual trades lose".
+- Verified on the VPS database: 1,586 closed virtual trades, **61.5 % lost**, net −5,606.74 (virtual), −0.31 R per
+  trade (90 % CI −0.36..−0.26). 80.7 % lost where costs were ≥ 0.3 R. Report: docs/audit/ROOT_CAUSE_2026-11-30.md
+  and audit-virtual-all-20261130T020816Z.md. Causes: 98.9 % exploration trades of model-rejected candidates (57 %
+  negative EV at entry); costs 0.26 R/trade; no setup with a proven edge; stop-outs −1.21 R; trade-context news
+  agent raised TypeError on every call since 7 Nov (fixed); 9 stale virtual positions on old `.pr` symbols;
+  Equiti demo rejects all orders (retcode 10026, AutoTrading disabled by server).
+- Storage: C: 94 % (4.8 GB free); gold_ai.db 19.5 GB of which 13 GB are free pages. Deletion inventory
+  docs/audit/STORAGE_AUDIT_2026-11-30.md posted; **nothing deleted, waiting for owner approval by item**.
+- Built (tested, not yet deployed): `reset-virtual` CLI (archive → verify → delete approved items, digest kept);
+  storage manager (70/80/90/95 % levels, retention, `/api/storage`; auto-delete off until approved); exploration
+  guard (no exploration once a direction's model is mature, none above 0.15 R costs); 48 h adaptive review with
+  verdicts, auto-lock on critical breach, self-healing requests, failure patterns, challenger scoreboard
+  (`/api/adaptive*`, dashboard page "Adaptive AI"); audit tool overflow fix; symbol-level entry spacing and loss pause shared by the scalp and swing engines.
+- Not done yet (queued in TASK_QUEUE.json): exit study, agent weighting, per-agent status
+  page, stocks, demo AutoTrading (owner/broker). Real-money execution stays disabled.
+- Deploy needs: `git pull`, `cd dashboard && npm ci && npm run build`, restart GoldAI-Equiti. Not yet done because
+  the cleanup (service stop + VACUUM) should happen in the same maintenance window.
+
 
 ## Session 7 (service moved to Equiti demo 417770 on MT5_1, 2026-11-24)
 - Owner reported the app "not working". Cause: the service (task GoldAI-Equiti, MT5_2) had read no market data
@@ -15,7 +45,16 @@
   confirming every 15-minute slice of a long gap (the Nov 4 cursor would have taken ~6 h to reach Nov 20).
 - MT5_1 also runs a third-party EA (Gold_EMA_Cross_EA_v1.04) with Algo Trading on; it is not part of this app.
   GoldAIBridge is not needed for the live service (it reads MT5 through the Python API); it is only a tick exporter.
-- Real-money and demo execution stay disabled (`real_trading_enabled` and `demo_execution_enabled` false).
+- Real-money execution stays disabled. Demo execution ON since 2026-11-25 (owner request) on Equiti demo 417770:
+  XAUUSD + BTCUSD virtual entries mirrored at 0.01 lot (docs/COST_FILTER.md). New risk rule max_cost_to_risk_pct.
+- Disk (owner-approved cleanup, drive C had ~0-2 GB free): deleted MT5 Strategy Tester caches/logs (~3 GB);
+  dropped ix_ticks_broker and ix_ticks_symbol (covered by ix_ticks_broker_symbol_time; ~3.5 GB of pages freed
+  inside gold_ai.db for reuse). New tick retention: `tick_retention_days` (VPS config: 30) moves older ticks to
+  `<data_dir>/tick_archive/<broker>/<symbol>/<day>.csv.gz` (written, read back and verified before the rows are
+  deleted); `MemoryStore.load_ticks`/`tick_range`/`first_tick_time` read the archive transparently. Daily
+  `tick_retention` worker in the live service, plus `archive-ticks` CLI. The SQLite file does not shrink (VACUUM
+  needs free space about the size of the remaining DB); freed pages are reused, so it stops growing.
+- Phone app: "not working" was Tailscale off on the phone (VPS side answered); fixed by the owner.
 
 ## Session 6e (empty-slice skip needs confirmation, 2026-11-07)
 - Friday's check against MT5's own history: EURUSD/USDJPY/AUDUSD.pr had no ticks in MT5 after 15:38 UTC (feed, not
